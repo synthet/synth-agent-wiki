@@ -18,6 +18,9 @@ dependencies = [
   "PyYAML>=6.0.2,<7",
 ]
 
+[project.urls]
+Homepage = "https://synthet.github.io"
+
 [project.optional-dependencies]
 dev = [
   "pytest>=8.3,<10",
@@ -41,6 +44,12 @@ testpaths = ["tests"]
 [tool.ruff]
 target-version = "py311"
 line-length = 120
+# Global skills owned and linted by synthet-code-framework (library.json `global: true`); the copies here and in
+# the generated .agents/.cursor trees are not this repo's code. Project-owned skills are still linted.
+extend-exclude = [
+    "*/skills/resume-task/**",
+    "*/skills/archive-session-transcripts/**",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
