@@ -12,7 +12,7 @@ okf_version: 0.1
 
 **Vexlum Scoring** (`image-scoring-pipeline`) is the AI digital-asset-management and quality pipeline.
 **Driftara Gallery** (`image-scoring-gallery`) is the Electron desktop client. Supporting libraries:
-**eye-quality** (`image-scoring-model`), **@synthet/image-scoring-design** (`image-scoring-ui`),
+**eye-quality** (`image-scoring-model`), **@synthet/synth-photo-design** (`image-scoring-ui`),
 editorial prompts (`image-scoring-skills`). The **image-scoring** folder is the meta workspace
 (manifest, multi-root Cursor workspace, cross-repo scripts).
 
