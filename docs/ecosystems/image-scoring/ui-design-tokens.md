@@ -8,7 +8,7 @@ timestamp: 2026-09-27T00:00:00Z
 okf_version: 0.1
 ---
 
-# @synthet/image-scoring-design
+# @synthet/synth-photo-design
 
 Repository: [synthet/image-scoring-ui](https://github.com/synthet/image-scoring-ui)
 
@@ -25,7 +25,7 @@ Repository: [synthet/image-scoring-ui](https://github.com/synthet/image-scoring-
 | Gradio | `gradio-snippet.css` after main UI CSS |
 | CI / no sibling | `github:synthet/image-scoring-ui#v1.2.0` (or current tag) |
 
-Local sibling: `"@synthet/image-scoring-design": "file:../image-scoring-ui"` — run `npm run build` in UI repo before `npm install` in consumers.
+Local sibling: `"@synthet/synth-photo-design": "file:../image-scoring-ui"` — run `npm run build` in UI repo before `npm install` in consumers.
 
 ## Docs
 
