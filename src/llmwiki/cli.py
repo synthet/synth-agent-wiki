@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 import json
 import os
 import sys
@@ -254,9 +255,17 @@ def _extract_portable_globals(argv: list[str]) -> tuple[list[str], bool, Path | 
     return result, json_output, root
 
 
+def _stream_is_utf8(stream) -> bool:
+    try:
+        return codecs.lookup(getattr(stream, "encoding", None) or "ascii").name == "utf-8"
+    except LookupError:
+        return False
+
+
 def _emit(payload: dict[str, Any], *, compact: bool, stream=None) -> None:
     stream = stream or sys.stdout
-    options = {"ensure_ascii": False, "sort_keys": True}
+    # A stream that cannot carry UTF-8 (a cp1252 Windows pipe) gets \uXXXX escapes: still valid JSON.
+    options = {"ensure_ascii": not _stream_is_utf8(stream), "sort_keys": True}
     if compact:
         print(json.dumps(payload, separators=(",", ":"), **options), file=stream)
     else:
