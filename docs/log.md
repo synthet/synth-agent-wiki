@@ -4,6 +4,10 @@ Append-only. One line per wiki restructure, newest under the current month.
 Format: `- YYYY-MM-DD: <verb> — <details and paths>` (verbs: `created`, `updated`, `ingested`,
 `lint-fixed`, `reorganized`).
 
+## 2026-12
+
+- 2026-12-12: ingested — Codex hook and MCP startup failures note (private `wiki/notes/`, revision `a4bb88c9`) into 23 candidate claims under `Codex hooks on Windows`, `agent-mail Codex hook template`, `Codex desktop app paths` and `image-scoring-pipeline Codex hooks`. Validation found zero errors; rendering completed for 184 pages.
+
 ## 2026-11
 
 - 2026-11-05: updated — `docs/ecosystems/image-scoring/operations-runbook.md` (new section 7, updating a remote GPU runner).
