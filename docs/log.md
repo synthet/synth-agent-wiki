@@ -6,6 +6,7 @@ Format: `- YYYY-MM-DD: <verb> — <details and paths>` (verbs: `created`, `updat
 
 ## 2026-12
 
+- 2026-12-18: ingested — Herdr desktop setup and fork note (private `wiki/notes/`, revision `65a5143c`) into 23 candidate claims under `Herdr desktop app`, `Herdr peer machines`, `Herdr themes` and `synthet/herdr-app fork`. Validation found zero errors; rendering completed for 286 pages.
 - 2026-12-12: ingested — Codex hook and MCP startup failures note (private `wiki/notes/`, revision `a4bb88c9`) into 23 candidate claims under `Codex hooks on Windows`, `agent-mail Codex hook template`, `Codex desktop app paths` and `image-scoring-pipeline Codex hooks`. Validation found zero errors; rendering completed for 184 pages.
 
 ## 2026-11
