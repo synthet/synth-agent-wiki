@@ -18,6 +18,8 @@ okf_version: 0.1
 - [security.md](security.md) — agent and product threat model
 - [backup-and-migration.md](backup-and-migration.md) — versioned backup/restore and Markdown migration
 - [mcp-and-editors.md](mcp-and-editors.md) — stdio MCP and editor integration setup
+- [housekeeping.md](housekeeping.md) — `llmwiki housekeep` commands for transcripts and secrets
+- [optional-search-mcp.md](optional-search-mcp.md) — opt-in fff and Graphify MCP setup
 
 ## Ecosystem OKF bundles
 
