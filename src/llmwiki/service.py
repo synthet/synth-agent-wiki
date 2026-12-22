@@ -12,7 +12,7 @@ from typing import Any
 
 import yaml
 
-from .config import WikiConfig
+from .config import WikiConfig, load_dotenv
 from .domain import (
     AGENT_REQUEST_VERSION,
     EXPORT_VERSION,
@@ -857,6 +857,7 @@ class WikiService:
         }
 
     def _semantic_client_for_retrieval(self) -> SemanticRetrievalClient:
+        load_dotenv(self.config.root / ".env")
         if self._semantic_client is None:
             self._semantic_client = build_semantic_client(self.config.retrieval)
         return self._semantic_client

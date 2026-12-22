@@ -114,10 +114,16 @@ def _resolve_under(root: Path, value: str) -> Path:
     return candidate.resolve()
 
 
+# What a .env file set, by name. Only these values may change when the file is read again.
+_from_file: dict[str, str] = {}
+
+
 def load_dotenv(path: Path) -> int:
     """Load KEY=VALUE pairs from a local .env without overriding existing process env.
 
-    Returns the number of newly set keys. Values are never logged or returned.
+    Reading it again replaces a value that came from the file, so a long-lived process gets a new credential.
+
+    Returns the number of keys that were set or changed. Values are never logged or returned.
     """
     if not path.is_file():
         return 0
@@ -130,11 +136,13 @@ def load_dotenv(path: Path) -> int:
             line = line[len("export ") :].strip()
         key, value = line.split("=", 1)
         key = key.strip()
-        if not key or key in os.environ:
+        if not key or (key in os.environ and os.environ[key] != _from_file.get(key)):
             continue
         value = value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
             value = value[1:-1]
-        os.environ[key] = value
-        loaded += 1
+        if os.environ.get(key) != value:
+            os.environ[key] = value
+            loaded += 1
+        _from_file[key] = value
     return loaded

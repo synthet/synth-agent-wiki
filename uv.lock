@@ -342,7 +342,7 @@ wheels = [
 
 [[package]]
 name = "llm-wiki"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
@@ -350,6 +350,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pypdf" },
     { name = "pyyaml" },
+    { name = "uvicorn" },
 ]
 
 [package.optional-dependencies]
@@ -373,6 +374,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.2,<7" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.11,<1" },
     { name = "typesafe-sdk", marker = "extra == 'typesafe'", specifier = ">=0.1,<1" },
+    { name = "uvicorn", specifier = ">=0.31.1,<1" },
 ]
 provides-extras = ["dev", "typesafe"]
 

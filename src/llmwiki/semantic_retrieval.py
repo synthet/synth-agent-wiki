@@ -103,20 +103,24 @@ class TypeSafeSemanticClient:
                 "missing_typesafe_sdk",
                 "Install the optional typesafe extra: uv sync --extra typesafe",
             ) from exc
-        token = os.environ.get(config.api_key_env)
+        self._config = config
+        self._api_key()
+        self._client_cls = TypeSafeClient
+        self._noul_cls = Noul
+
+    def _api_key(self) -> str:
+        """Asked for every request, because it can change while the process runs."""
+        token = os.environ.get(self._config.api_key_env)
         if not token:
             raise error(
                 "missing_typesafe_credential",
                 "TypeSafe retrieval is configured but the API key environment variable is unset.",
-                env=config.api_key_env,
+                env=self._config.api_key_env,
             )
-        self._config = config
-        self._api_key = token
-        self._client_cls = TypeSafeClient
-        self._noul_cls = Noul
+        return token
 
     def _client(self):
-        return self._client_cls(api_key=self._api_key, timeout=self._config.timeout_seconds)
+        return self._client_cls(api_key=self._api_key(), timeout=self._config.timeout_seconds)
 
     def rerank_claims(self, query: str, claims: list[dict[str, Any]]) -> dict[str, float]:
         if not claims:

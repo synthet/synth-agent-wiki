@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import socket
 import sqlite3
 from pathlib import Path
 
@@ -73,9 +74,12 @@ def test_agent_mode_makes_zero_model_calls(wiki, monkeypatch):
     assert result["status"] == "awaiting_agent_result"
 
 
-def test_local_mode_rejects_remote_endpoint_and_url_ingestion(wiki):
+def test_local_mode_rejects_remote_endpoint_and_url_ingestion(wiki, monkeypatch):
     root, _ = wiki
-    with pytest.raises(LLMWikiError) as caught:
+    # The endpoint check resolves the name. Answer it here, so that the test needs no network.
+    records = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.215.14", 0))]
+    with monkeypatch.context() as patch, pytest.raises(LLMWikiError) as caught:
+        patch.setattr("llmwiki.providers.socket.getaddrinfo", lambda *args, **kwargs: records)
         WikiService(root, ProviderConfig(mode="local", endpoint="https://example.com/v1", compiler_model="x"))
     assert caught.value.code == "remote_endpoint_forbidden"
     local = WikiService(root, ProviderConfig(mode="local", endpoint="http://127.0.0.1:9000/v1", compiler_model="x"))

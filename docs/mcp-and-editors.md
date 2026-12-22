@@ -53,6 +53,26 @@ Unix installed-command example:
 For a write-capable server add `--allow-writes`; for a review-only server add `--allow-review`.
 Prefer separate named entries so authority is visible.
 
+## HTTP mode
+
+By default each client starts its own server over stdio. With `LLMWIKI_MCP_TRANSPORT=http` the same command
+serves any number of clients on this machine with one process. It is meant for a local gateway that starts it.
+
+| Variable | Meaning |
+|----------|---------|
+| `LLMWIKI_MCP_TRANSPORT` | `stdio` (default) or `http` |
+| `LLMWIKI_MCP_PORT` | Port on `127.0.0.1`; required |
+| `LLMWIKI_MCP_TOKEN` | Bearer that every request must carry; required |
+| `LLMWIKI_MCP_HOST` | Optional; only `127.0.0.1` is accepted |
+
+- The variables must be in the environment of the process. The wiki's `.env` file cannot set them.
+- The MCP path is `/mcp`. `/healthCheck` answers `ok` without a bearer.
+- A request with a foreign `Host` or `Origin` or a wrong bearer is refused before its body is read.
+- There are no sessions and no event stream. The tools and the `--allow-*` flags are the same as over stdio.
+- After a stop signal, open requests get 2 seconds, and the process ends after 4 seconds at the latest.
+
+`llmwiki --version` prints the installed version.
+
 ## Gemini compatibility
 
 `GEMINI.md` and `.gemini/commands/wiki/*.toml` are thin, manually owned adapters. They call the same
