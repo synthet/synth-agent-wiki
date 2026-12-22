@@ -146,7 +146,9 @@ async def test_a_dotenv_file_cannot_turn_http_on_and_stdio_stays_the_default(tmp
     dotenv = f"LLMWIKI_MCP_TRANSPORT=http\nLLMWIKI_MCP_TOKEN={TOKEN}\nLLMWIKI_MCP_PORT={port}\n"
     with dotenv_everywhere(tmp_path, dotenv) as (root, work):
         command, *args = wiki_command(root)
-        async with Client(StdioServerParameters(command=command, args=args, env=environment(), cwd=work)) as client:
+        stdio = StdioServerParameters(command=command, args=args, env=environment(), cwd=work)
+        # A server in HTTP mode would never answer here.
+        async with asyncio.timeout(30), Client(stdio) as client:
             assert (await client.list_tools()).tools
             with pytest.raises(OSError):
                 request(port, "GET", "/healthCheck", {})
@@ -162,7 +164,8 @@ def test_wrong_host_origin_or_bearer_is_refused(wiki_server, method: str):
 
     for host in ("evil.example", f"evil.example:{port}", "127.0.0.1", f"127.0.0.1:{port + 1}", ""):
         assert status(bearer | {"Host": host}) == 421
-    for origin in ("https://evil.example", "http://localhost.evil.example", f"http://127.0.0.1:{port}@evil", "null"):
+    foreign = ("https://evil.example", "http://localhost.evil.example", f"http://127.0.0.1:{port}@evil.example", "null")
+    for origin in foreign:
         assert status(bearer | {"Origin": origin}) == 403
     for wrong in ({}, *({"Authorization": value} for value in ("", TOKEN, "Bearer", "Bearer wrong", f"Basic {TOKEN}"))):
         assert status(wrong) == 401
