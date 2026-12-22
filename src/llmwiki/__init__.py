@@ -4,4 +4,4 @@ from .errors import LLMWikiError
 from .service import WikiService
 
 __all__ = ["LLMWikiError", "WikiService"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

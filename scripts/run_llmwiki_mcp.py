@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from llmwiki.mcp_server import run_stdio
+from llmwiki.mcp_server import run_server
 
 
 def main() -> None:
@@ -14,7 +14,7 @@ def main() -> None:
     parser.add_argument("--allow-review", action="store_true")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    run_stdio(root, allow_writes=args.allow_writes, allow_review=args.allow_review)
+    run_server(root, allow_writes=args.allow_writes, allow_review=args.allow_review)
 
 
 if __name__ == "__main__":

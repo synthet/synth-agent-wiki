@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .config import discover_root
 from .errors import LLMWikiError, error
 from .housekeep import cli as housekeep_cli
@@ -22,6 +23,7 @@ EXIT_CODES = {"not_found": 4, "security": 5, "provider": 6, "conflict": 3, "inpu
 
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="llmwiki", description="Local-first evidence-bound LLM Wiki")
+    ap.add_argument("--version", action="version", version=f"llmwiki {__version__}")
     ap.add_argument("--root", type=Path, help="Wiki root (otherwise discovered from current directory)")
     ap.add_argument("--json", action="store_true", help="Emit compact machine-readable JSON")
     ap.add_argument("--mode", choices=("agent", "api", "local"), default=os.getenv("LLMWIKI_MODE", "agent"))
@@ -120,6 +122,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "init":
             payload = WikiService.init(root, force=args.force)
+        elif args.command == "mcp":
+            from .mcp_server import run_server
+
+            run_server(root, allow_writes=args.allow_writes, allow_review=args.allow_review)
+            payload = None
         else:
             service = WikiService(
                 root,
@@ -153,11 +160,6 @@ def main(argv: list[str] | None = None) -> int:
 
 def _dispatch(service: WikiService, args: argparse.Namespace) -> dict[str, Any] | None:
     command = args.command
-    if command == "mcp":
-        from .mcp_server import run_stdio
-
-        run_stdio(service.config.root, allow_writes=args.allow_writes, allow_review=args.allow_review)
-        return None
     if command == "housekeep":
         return housekeep_cli.dispatch(service, args)
     if command == "new":

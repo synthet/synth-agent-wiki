@@ -108,6 +108,9 @@ Diagnostics stay off protocol stdout. Read/search tools are available by default
 compilation, refresh, rendering, migration, and cache writes need `--allow-writes`; review changes
 need the independent `--allow-review` flag. Neither capability implies the other.
 
+One server process can also serve several local clients over HTTP: see
+[HTTP mode](docs/mcp-and-editors.md#http-mode).
+
 Project templates are in `.mcp.json`, `.cursor/mcp.example.json`, and `.codex/config.toml`.
 Cross-platform installed and checkout-based examples are in [MCP/editor setup](docs/mcp-and-editors.md).
 

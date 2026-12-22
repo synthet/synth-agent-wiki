@@ -9,6 +9,7 @@ from typing import Any
 from mcp.server import MCPServer
 
 from .errors import LLMWikiError, error
+from .http_mode import http_settings, run_http
 from .service import WikiService
 
 
@@ -300,6 +301,15 @@ def create_server(
     return mcp
 
 
-def run_stdio(root: Path, *, allow_writes: bool = False, allow_review: bool = False) -> None:
+def run_server(root: Path, *, allow_writes: bool = False, allow_review: bool = False) -> None:
+    """Serve one client over stdio, or many over HTTP when `LLMWIKI_MCP_TRANSPORT=http`."""
+    # Before the wiki is opened, because that loads its `.env` file.
+    try:
+        settings = http_settings("LLMWIKI_MCP")
+    except ValueError as exc:
+        raise error("invalid_input", str(exc)) from exc
     server = create_server(root, allow_writes=allow_writes, allow_review=allow_review)
-    server.run(transport="stdio")
+    if settings is None:
+        server.run(transport="stdio")
+    else:
+        run_http(server, settings)
