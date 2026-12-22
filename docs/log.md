@@ -6,6 +6,7 @@ Format: `- YYYY-MM-DD: <verb> — <details and paths>` (verbs: `created`, `updat
 
 ## 2026-12
 
+- 2026-12-19: ingested — Synth Mux TourBox preset note (private `wiki/notes/`, revision `a584a393`) into 19 candidate claims under `Synth Mux` and `Synth Mux TourBox preset`. Validation found zero errors; rendering completed for 293 pages.
 - 2026-12-18: ingested — note on reaching Herdr sessions from a phone and other PCs (private `wiki/notes/`, revision `f1ca023e`) into 27 candidate claims under `Tailscale network of the owner's PCs`, `Herdr phone app`, `Windows OpenSSH administrator keys`, `Moving a Claude Code session between PCs` and `Herdr peer machines`. Validation found zero errors; rendering completed for 292 pages.
 - 2026-12-18: ingested — Synth Mux fork note (private `wiki/notes/`, revision `872d8233`) into 22 candidate claims under `Synth Mux`, and Claude Code language server note (revision `1ab897d4`) into 6 under `Claude Code language server plugins`. Refreshed the Herdr desktop note (revision `021a6aea`): 19 candidate claims replace the 23 from revision `65a5143c`, which are now stale. Validation found zero errors; rendering completed for 288 pages.
 - 2026-12-18: ingested — Herdr desktop setup and fork note (private `wiki/notes/`, revision `65a5143c`) into 23 candidate claims under `Herdr desktop app`, `Herdr peer machines`, `Herdr themes` and `synthet/herdr-app fork`. Validation found zero errors; rendering completed for 286 pages.
