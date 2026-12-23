@@ -71,7 +71,10 @@ V1 accepts UTF-8 Markdown/plain text, text-based PDF through `pypdf`, and one ex
 HTTP(S) resource (no crawling). Image-only/no-text PDFs return `ocr_required`. Markdown headings,
 plain-text headings, PDF outlines/pages, sections, and paragraphs form a deterministic local tree.
 Retrieval uses SQLite FTS5 when available and identifies the deterministic Python lexical fallback
-when it is not. Evidence always resolves to exact line/character or PDF page/character bounds.
+when it is not, or while the index is out of date; `llmwiki index` rebuilds it. A query can have at most
+64 different words and 2,000 characters. The search for claims and the search for document sections each
+end with an error after 20 seconds.
+Evidence always resolves to exact line/character or PDF page/character bounds.
 
 Optional semantic reranking and citation-support checks use [TypeSafe Jev](https://docs.typesafe.ai/introduction)
 when enabled in `.llmwiki/config.yaml` under `retrieval`. Defaults keep semantic retrieval off so

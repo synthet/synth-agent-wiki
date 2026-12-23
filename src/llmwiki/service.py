@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import base64
+import heapq
 import json
 import logging
 import re
 import sqlite3
+import time
 import uuid
+from collections import Counter
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +51,11 @@ from .tree import persist_nodes
 
 WORD_RE = re.compile(r"\w+", re.UNICODE)
 log = logging.getLogger(__name__)
+# One server process can answer many clients, so one search must not take its memory or a thread for long.
+MAX_QUERY_WORDS = 64
+# SQLite splits a word like a_b_c again, so the number of words alone does not limit its work.
+MAX_QUERY_CHARS = 2000
+SEARCH_SECONDS = 20.0
 
 
 class WikiService:
@@ -731,6 +741,7 @@ class WikiService:
         allowed = {"candidate", "reviewed", "disputed", "stale", "superseded", "retracted"}
         if not statuses or any(item not in allowed for item in statuses):
             raise error("invalid_status_filter", "Search contains an unknown claim status.")
+        words = _query_words(query)
         retrieval = self.config.retrieval
         pool_limit = min(
             max(limit, limit * retrieval.candidate_pool_multiplier),
@@ -739,10 +750,11 @@ class WikiService:
         semantic = self._semantic_client_for_retrieval()
         with self.store.reader() as con:
             backend = self._ensure_index(con)
-            if backend == "sqlite-fts5":
-                results = self._search_fts(con, query, statuses, pool_limit)
-            else:
-                results = self._search_python(con, query, statuses, pool_limit)
+            with _time_limit(con) as check_time:
+                if backend == "sqlite-fts5":
+                    results = self._search_fts(con, words, statuses, pool_limit)
+                else:
+                    results = self._search_python(con, words, statuses, pool_limit, check_time)
             if semantic.backend != "off" and results:
                 semantic_scores = semantic.rerank_claims(query, results)
                 results = combine_rank_scores(
@@ -760,7 +772,13 @@ class WikiService:
                 )
             selected_nodes: list[dict[str, Any]] = []
             if include_nodes:
-                selected_nodes = self._search_nodes(con, query, limit=min(limit * 2, 50), backend=backend)
+                # A limit of its own, because the semantic service can take long in between.
+                with _time_limit(con) as check_time:
+                    node_limit = min(limit * 2, 50)
+                    if backend == "sqlite-fts5":
+                        selected_nodes = self._search_nodes_fts(con, words, node_limit)
+                    else:
+                        selected_nodes = self._search_nodes_python(con, words, node_limit, check_time)
             trace_id = str(uuid.uuid4())
             method = "lexical"
             if semantic.backend != "off":
@@ -919,23 +937,14 @@ class WikiService:
                    JOIN claims c ON c.id=cr.claim_id JOIN entities e ON e.id=c.entity_id
                    WHERE cr.is_current=1"""
             )
-            nodes = con.execute(
-                """SELECT n.*, r.* FROM document_nodes n JOIN source_revisions r
-                   ON r.id=n.source_revision_id JOIN sources s ON s.current_revision_id=r.id
-                   ORDER BY n.id"""
-            ).fetchall()
-            for node in nodes:
-                try:
-                    content = WikiService._resolve_locator(node, json.loads(node["locator_json"]))
-                except LLMWikiError:
-                    continue
-                con.execute(
-                    "INSERT INTO node_fts(id, heading, content) VALUES(?, ?, ?)",
-                    (node["id"], node["heading"], content),
-                )
+            for revision_id in WikiService._current_revision_ids(con):
+                WikiService._index_nodes(con, revision_id)
             WikiService._set_index_metadata(con, "sqlite-fts5")
             return "sqlite-fts5"
-        except sqlite3.OperationalError:
+        except sqlite3.OperationalError as exc:
+            # Any other failure, such as a full disk, can have undone the whole transaction already.
+            if "no such module" not in str(exc):
+                raise
             WikiService._set_index_metadata(con, "python-lexical")
             return "python-lexical"
 
@@ -947,16 +956,49 @@ class WikiService:
 
     @staticmethod
     def _mark_index_current(con: sqlite3.Connection) -> None:
-        backend = con.execute("SELECT value FROM meta WHERE key='search_index_backend'").fetchone()[0]
-        if backend in {"sqlite-fts5", "python-lexical"}:
-            WikiService._set_index_metadata(con, backend)
+        """Call it once after `bump_state`, when the index has every change of the transaction."""
+        meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
+        # An index that was out of date before this transaction still misses the older changes.
+        was_current = int(meta["search_index_state_version"]) == int(meta["canonical_state_version"]) - 1
+        if was_current and meta["search_index_backend"] in {"sqlite-fts5", "python-lexical"}:
+            WikiService._set_index_metadata(con, meta["search_index_backend"])
 
     @staticmethod
-    def _sync_claim_index(con: sqlite3.Connection, claim_revision_ids: list[str]) -> None:
+    def _current_revision_ids(con: sqlite3.Connection) -> list[str]:
+        rows = con.execute("SELECT current_revision_id FROM sources WHERE current_revision_id IS NOT NULL ORDER BY 1")
+        return [row[0] for row in rows]
+
+    @staticmethod
+    def _node_texts(con: sqlite3.Connection, revision_id: str) -> Iterator[tuple[sqlite3.Row, str]]:
+        """Every node of a revision with its own text. The text of the whole document is read only once."""
+        revision = con.execute(
+            "SELECT extracted_text, extraction_json FROM source_revisions WHERE id=?", (revision_id,)
+        ).fetchone()
+        nodes = con.execute(
+            "SELECT * FROM document_nodes WHERE source_revision_id=? ORDER BY document_order", (revision_id,)
+        )
+        for node in nodes:
+            try:
+                content = WikiService._resolve_locator(revision, json.loads(node["locator_json"]))
+            except LLMWikiError:
+                continue
+            yield node, content
+
+    @staticmethod
+    def _index_nodes(con: sqlite3.Connection, revision_id: str) -> None:
+        con.executemany(
+            "INSERT INTO node_fts(id, heading, content) VALUES(?, ?, ?)",
+            ((node["id"], node["heading"], content) for node, content in WikiService._node_texts(con, revision_id)),
+        )
+
+    @staticmethod
+    def _sync_claim_index(con: sqlite3.Connection, claim_revision_ids: list[str], *, new: bool = False) -> None:
         if not claim_revision_ids or WikiService._ensure_index_tables(con) != "sqlite-fts5":
             return
         for revision_id in claim_revision_ids:
-            con.execute("DELETE FROM claim_fts WHERE id=?", (revision_id,))
+            if not new:
+                # It reads the whole index each time.
+                con.execute("DELETE FROM claim_fts WHERE id=?", (revision_id,))
             con.execute(
                 """INSERT INTO claim_fts(id, text, entity_name)
                    SELECT cr.id, cr.text, e.canonical_name FROM claim_revisions cr
@@ -976,21 +1018,8 @@ class WikiService:
         ).fetchall()
         for row in node_ids:
             con.execute("DELETE FROM node_fts WHERE id=?", (row["id"],))
-        nodes = con.execute(
-            """SELECT n.*, r.* FROM document_nodes n JOIN source_revisions r
-               ON r.id=n.source_revision_id JOIN sources s ON s.current_revision_id=r.id
-               WHERE s.id=? ORDER BY n.id""",
-            (source_id,),
-        ).fetchall()
-        for node in nodes:
-            try:
-                content = WikiService._resolve_locator(node, json.loads(node["locator_json"]))
-            except LLMWikiError:
-                continue
-            con.execute(
-                "INSERT INTO node_fts(id, heading, content) VALUES(?, ?, ?)",
-                (node["id"], node["heading"], content),
-            )
+        current = con.execute("SELECT current_revision_id FROM sources WHERE id=?", (source_id,)).fetchone()[0]
+        WikiService._index_nodes(con, current)
 
     @staticmethod
     def _ensure_index_tables(con: sqlite3.Connection) -> str:
@@ -1000,14 +1029,13 @@ class WikiService:
     def _search_fts(
         self,
         con: sqlite3.Connection,
-        query: str,
+        words: list[str],
         statuses: list[str],
         limit: int,
     ) -> list[dict[str, Any]]:
-        tokens = WORD_RE.findall(query.casefold())
-        if not tokens:
+        if not words:
             return []
-        match = " OR ".join(f'"{token}"*' for token in tokens)
+        match = _fts_match(words)
         placeholders = ",".join("?" for _ in statuses)
         rows = con.execute(
             f"""SELECT cr.*, e.canonical_name AS entity_name, bm25(claim_fts) AS rank
@@ -1025,11 +1053,11 @@ class WikiService:
     def _search_python(
         self,
         con: sqlite3.Connection,
-        query: str,
+        words: list[str],
         statuses: list[str],
         limit: int,
+        check_time: Callable[[], None],
     ) -> list[dict[str, Any]]:
-        tokens = set(WORD_RE.findall(query.casefold()))
         placeholders = ",".join("?" for _ in statuses)
         rows = con.execute(
             f"""SELECT cr.*, e.canonical_name AS entity_name
@@ -1040,8 +1068,8 @@ class WikiService:
         ).fetchall()
         scored: list[tuple[float, sqlite3.Row]] = []
         for row in rows:
-            words = WORD_RE.findall((row["text"] + " " + row["entity_name"]).casefold())
-            score = sum(words.count(token) for token in tokens)
+            check_time()
+            score = _word_score(words, row["text"] + " " + row["entity_name"])
             if score:
                 scored.append((float(score), row))
         scored.sort(key=lambda item: (-item[0], item[1]["id"]))
@@ -1050,43 +1078,35 @@ class WikiService:
             result["score"] = score
         return results
 
-    def _search_nodes(self, con: sqlite3.Connection, query: str, *, limit: int, backend: str) -> list[dict[str, Any]]:
-        if backend == "sqlite-fts5":
-            tokens = WORD_RE.findall(query.casefold())
-            if not tokens:
-                return []
-            match = " OR ".join(f'"{token}"*' for token in tokens)
-            rows = con.execute(
-                """SELECT n.*, bm25(node_fts) AS rank FROM node_fts
-                   JOIN document_nodes n ON n.id=node_fts.id WHERE node_fts MATCH ?
-                   ORDER BY rank, n.document_order LIMIT ?""",
-                (match, limit),
-            ).fetchall()
-            items = [_node_dict(row) for row in rows]
-            for item, row in zip(items, rows, strict=True):
-                item["score"] = round(-float(row["rank"]), 6)
-            return items
-        tokens = set(WORD_RE.findall(query.casefold()))
-        candidates: list[tuple[int, sqlite3.Row]] = []
+    @staticmethod
+    def _search_nodes_fts(con: sqlite3.Connection, words: list[str], limit: int) -> list[dict[str, Any]]:
+        if not words:
+            return []
         rows = con.execute(
-            """SELECT n.*, r.extracted_text, r.extraction_json
-               FROM document_nodes n JOIN source_revisions r ON r.id=n.source_revision_id
-               JOIN sources s ON s.current_revision_id=r.id
-               ORDER BY n.source_revision_id, n.document_order"""
-        )
-        for row in rows:
-            try:
-                content = self._resolve_locator(row, json.loads(row["locator_json"]))
-            except LLMWikiError:
-                continue
-            words = WORD_RE.findall((row["heading"] + " " + content).casefold())
-            score = sum(words.count(token) for token in tokens)
-            if score:
-                candidates.append((score, row))
-        candidates.sort(key=lambda item: (-item[0], item[1]["id"]))
-        items = [_node_dict(row) for _, row in candidates[:limit]]
-        for item, (score, _) in zip(items, candidates[:limit], strict=True):
-            item["score"] = float(score)
+            """SELECT n.*, bm25(node_fts) AS rank FROM node_fts
+               JOIN document_nodes n ON n.id=node_fts.id WHERE node_fts MATCH ?
+               ORDER BY rank, n.document_order LIMIT ?""",
+            (_fts_match(words), limit),
+        ).fetchall()
+        return [_node_dict(row) | {"score": round(-float(row["rank"]), 6)} for row in rows]
+
+    @staticmethod
+    def _search_nodes_python(
+        con: sqlite3.Connection, words: list[str], limit: int, check_time: Callable[[], None]
+    ) -> list[dict[str, Any]]:
+        def matches() -> Iterator[tuple[int, str]]:
+            for revision_id in WikiService._current_revision_ids(con):
+                for node, content in WikiService._node_texts(con, revision_id):
+                    check_time()
+                    score = _word_score(words, node["heading"] + " " + content)
+                    if score:
+                        yield -score, node["id"]
+
+        # Only the best ones are kept, and only by id. A row for every match can take gigabytes.
+        items = []
+        for score, node_id in heapq.nsmallest(limit, matches()):
+            row = con.execute("SELECT * FROM document_nodes WHERE id=?", (node_id,)).fetchone()
+            items.append(_node_dict(row) | {"score": float(-score)})
         return items
 
     @staticmethod
@@ -1162,6 +1182,8 @@ class WikiService:
                         (entity_id, alias.strip(), _normalize_alias(alias)),
                     )
             self.store.bump_state(con)
+            # The index has claims and document nodes, and neither has changed.
+            self._mark_index_current(con)
             row = con.execute("SELECT * FROM entities WHERE id=?", (entity_id,)).fetchone()
         return dict(row)
 
@@ -1367,6 +1389,7 @@ class WikiService:
                         [row[column] for column in columns],
                     )
             self.store.bump_state(con)
+            self._rebuild_index(con)
         return {"imported": True, "tables": len(tables), "objects": len(decoded)}
 
     def import_markdown(self, source_dir: Path) -> dict[str, Any]:
@@ -1375,7 +1398,7 @@ class WikiService:
             raise error("legacy_import_not_directory", "Markdown import source must be a directory.")
         paths = sorted(directory.rglob("*.md"))
         imported_entities = 0
-        imported_claims = 0
+        imported_claims: list[str] = []
         with self.store.transaction() as con:
             for path in paths:
                 raw = path.read_text(encoding="utf-8")
@@ -1420,15 +1443,16 @@ class WikiService:
                     if cleaned:
                         texts.append(cleaned[:4000])
                 for text in texts:
-                    self._insert_unverified_candidate(con, entity_id, text)
-                    imported_claims += 1
+                    imported_claims.append(self._insert_unverified_candidate(con, entity_id, text))
             if paths:
                 self.store.bump_state(con)
+                self._sync_claim_index(con, imported_claims, new=True)
+                self._mark_index_current(con)
         return {
             "source_directory": str(directory),
             "files_preserved": len(paths),
             "entities_imported": imported_entities,
-            "candidate_claims_imported": imported_claims,
+            "candidate_claims_imported": len(imported_claims),
         }
 
     @staticmethod
@@ -1572,6 +1596,60 @@ def _node_dict(row: sqlite3.Row) -> dict[str, Any]:
         "content_digest": row["content_digest"],
         "token_estimate": row["token_estimate"],
     }
+
+
+def _query_words(query: str) -> list[str]:
+    """The words of a query, each once."""
+    if len(query) > MAX_QUERY_CHARS:
+        raise error(
+            "query_too_long",
+            f"A query can have at most {MAX_QUERY_CHARS} characters. Search for the main terms.",
+            characters=len(query),
+            limit=MAX_QUERY_CHARS,
+        )
+    words = list(dict.fromkeys(WORD_RE.findall(query.casefold())))
+    if len(words) > MAX_QUERY_WORDS:
+        raise error(
+            "query_too_long",
+            f"A query can have at most {MAX_QUERY_WORDS} different words. Search for the main terms.",
+            words=len(words),
+            limit=MAX_QUERY_WORDS,
+        )
+    return words
+
+
+def _fts_match(words: list[str]) -> str:
+    return " OR ".join(f'"{word}"*' for word in words)
+
+
+def _word_score(words: list[str], text: str) -> int:
+    found = Counter(WORD_RE.findall(text.casefold()))
+    return sum(found[word] for word in words)
+
+
+@contextmanager
+def _time_limit(con: sqlite3.Connection) -> Iterator[Callable[[], None]]:
+    """Ends a query of SQLite after `SEARCH_SECONDS`. Python code in the block calls the given function to end too."""
+    deadline = time.monotonic() + SEARCH_SECONDS
+    failure = error(
+        "search_too_slow",
+        f"The search took longer than {SEARCH_SECONDS:g} seconds. Use fewer or longer words. When the backend of other "
+        "searches is python-lexical, rebuild the index with `llmwiki index`.",
+    )
+
+    def check() -> None:
+        if time.monotonic() > deadline:
+            raise failure
+
+    con.set_progress_handler(lambda: time.monotonic() > deadline, 1000)
+    try:
+        yield check
+    except sqlite3.OperationalError as exc:
+        if "interrupted" in str(exc):
+            raise failure from exc
+        raise
+    finally:
+        con.set_progress_handler(None, 0)
 
 
 def _validate_agent_result_shape(result: dict[str, Any]) -> None:
