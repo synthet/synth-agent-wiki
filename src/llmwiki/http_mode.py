@@ -5,9 +5,11 @@ Every request is complete in itself, so the server keeps no sessions and offers 
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import os
 import re
+import sys
 import threading
 from dataclasses import dataclass, field
 
@@ -88,6 +90,85 @@ class Guard:
         return None
 
 
+if sys.platform == "win32":
+
+    class _Accept(asyncio.Future):
+        """The next connection of a listener."""
+
+        attempt: asyncio.Future | None = None
+
+        def cancel(self, msg=None) -> bool:
+            if self.attempt is not None:
+                self.attempt.cancel(msg)
+            return super().cancel(msg)
+
+    class _Proactor(asyncio.IocpProactor):
+        """Goes on after a failed accept.
+
+        A client that resets its connection at once makes the accept fail. The event loop then
+        closes the listening socket, so any local process could end the service for everyone.
+        """
+
+        def accept(self, listener) -> asyncio.Future:
+            loop = asyncio.get_running_loop()
+            result = _Accept(loop=loop)
+            start = super().accept
+            failures = 0
+
+            def failed(error: OSError) -> None:
+                nonlocal failures
+                failures += 1
+                if listener.fileno() == -1:
+                    result.set_exception(error)
+                else:
+                    # Each waiting connection that was reset fails once, so go on at once. The
+                    # pause is for a fault that stays: it must not keep the processor busy.
+                    loop.call_later(0.1 if failures % 1000 == 0 else 0, again)
+
+            def done(attempt: asyncio.Future) -> None:
+                if result.done() or attempt.cancelled():
+                    if not attempt.cancelled() and attempt.exception() is None:
+                        attempt.result()[0].close()
+                    return
+                error = attempt.exception()
+                if error is None:
+                    result.set_result(attempt.result())
+                elif isinstance(error, OSError):
+                    failed(error)
+                else:
+                    result.set_exception(error)
+
+            def again() -> None:
+                if result.done():
+                    return
+                try:
+                    result.attempt = start(listener)
+                except OSError as error:
+                    failed(error)
+                else:
+                    result.attempt.add_done_callback(done)
+
+            again()
+            return result
+
+
+def _report(loop: asyncio.AbstractEventLoop, context: dict) -> None:
+    # Python has a helper task for each accept, and would log an error for each one that failed.
+    task = context.get("future")
+    name = task.get_coro().__qualname__ if isinstance(task, asyncio.Task) else ""
+    helper = name.startswith("IocpProactor.accept.")
+    if not (helper and isinstance(context.get("exception"), OSError)):
+        loop.default_exception_handler(context)
+
+
+def new_event_loop() -> asyncio.AbstractEventLoop:
+    if sys.platform != "win32":
+        return asyncio.new_event_loop()
+    loop = asyncio.ProactorEventLoop(_Proactor())
+    loop.set_exception_handler(_report)
+    return loop
+
+
 class _Server(uvicorn.Server):
     async def shutdown(self, sockets=None) -> None:
         deadline = threading.Timer(STOP_SECONDS, os._exit, (0,))
@@ -102,6 +183,7 @@ def run_http(server: MCPServer, settings: HttpSettings) -> None:
         Guard(app, settings),
         host=LOOPBACK,
         port=settings.port,
+        loop=f"{__name__}:new_event_loop",
         ws="none",
         log_level="warning",
         access_log=False,

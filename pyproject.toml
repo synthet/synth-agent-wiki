@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "llm-wiki"
-version = "0.2.2"
+version = "0.2.3"
 description = "Local-first evidence-bound LLM Wiki knowledge compiler"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -16,7 +16,7 @@ dependencies = [
   "pydantic>=2.10,<3",
   "pypdf>=6,<7",
   "PyYAML>=6.0.2,<7",
-  "uvicorn>=0.31.1,<1",
+  "uvicorn>=0.36,<1",
 ]
 
 [project.urls]

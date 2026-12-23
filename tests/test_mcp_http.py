@@ -6,8 +6,10 @@ import asyncio
 import http.client
 import json
 import os
+import select
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import time
@@ -292,3 +294,17 @@ def test_a_changed_dotenv_file_replaces_only_its_own_values(tmp_path: Path, monk
     assert load_dotenv(path) == 1
     assert (os.environ["WIKI_TEST_KEY"], os.environ["WIKI_TEST_OWN"]) == ("new", "process")
     monkeypatch.delenv("WIKI_TEST_KEY")
+
+
+def test_connections_that_are_reset_at_once_do_not_close_the_port(wiki_server):
+    # On Windows, Python closes a listening socket after one failed accept.
+    _, port = wiki_server
+    at_once = struct.pack("hh" if sys.platform == "win32" else "ii", 1, 0)
+    for _ in range(12):
+        for _ in range(250):
+            with socket.socket() as client:
+                client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, at_once)
+                client.setblocking(False)
+                client.connect_ex(("127.0.0.1", port))
+                select.select([], [client], [], 0.05)
+        assert request(port, "GET", "/healthCheck", {}) == (200, "ok")
