@@ -68,6 +68,12 @@ serves any number of clients on this machine with one process. It is meant for a
 - The variables must be in the environment of the process. The wiki's `.env` file cannot set them.
 - The MCP path is `/mcp`. `/healthCheck` answers `ok` without a bearer.
 - A request with a foreign `Host` or `Origin` or a wrong bearer is refused before its body is read.
+- An `Origin` must be `http://127.0.0.1:<port>` or `http://localhost:<port>`, with any port. This is stricter than a
+  gateway that also lets `https`, `[::1]` or an origin without a port through: such a request gets 403 here. A client
+  that is not a web page sends no `Origin`.
+- With `retrieval.semantic: typesafe`, `search` and `ask` read `.env` again, so a new or deleted API key counts without
+  a restart. A value from the environment of the process always wins. While the file cannot be read, its last values stay
+  in use.
 - There are no sessions and no event stream. The tools and the `--allow-*` flags are the same as over stdio.
 - After a stop signal, open requests get 2 seconds, and the process ends after 4 seconds at the latest.
 

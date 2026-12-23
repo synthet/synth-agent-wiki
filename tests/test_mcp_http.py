@@ -24,6 +24,14 @@ from llmwiki.config import load_dotenv
 from llmwiki.service import WikiService
 
 TOKEN = "test-bearer"
+# Local, but refused on purpose. See the HTTP mode in docs/mcp-and-editors.md.
+STRICT_ORIGINS = (
+    "http://localhost",
+    "http://127.0.0.1",
+    "https://localhost:7000",
+    "https://127.0.0.1:7000",
+    "http://[::1]:7000",
+)
 SLOW_SERVER = """
 import time
 from mcp.server import MCPServer
@@ -165,7 +173,7 @@ def test_wrong_host_origin_or_bearer_is_refused(wiki_server, method: str):
     for host in ("evil.example", f"evil.example:{port}", "127.0.0.1", f"127.0.0.1:{port + 1}", ""):
         assert status(bearer | {"Host": host}) == 421
     foreign = ("https://evil.example", "http://localhost.evil.example", f"http://127.0.0.1:{port}@evil.example", "null")
-    for origin in foreign:
+    for origin in foreign + STRICT_ORIGINS:
         assert status(bearer | {"Origin": origin}) == 403
     for wrong in ({}, *({"Authorization": value} for value in ("", TOKEN, "Bearer", "Bearer wrong", f"Basic {TOKEN}"))):
         assert status(wrong) == 401
@@ -175,6 +183,28 @@ def test_wrong_host_origin_or_bearer_is_refused(wiki_server, method: str):
     # With everything right, only POST is served.
     allowed = status(bearer | {"Origin": "http://localhost:7000", "Host": f"localhost:{port}"})
     assert allowed == (400 if method == "POST" else 405)
+
+
+def test_a_complete_call_needs_a_local_origin_with_a_port(wiki_server):
+    _, port = wiki_server
+    client = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "page", "version": "1"}}
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": client})
+    headers = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/json, text/event-stream"}
+
+    def call(origin: dict[str, str]) -> tuple[int, str]:
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            connection.request("POST", "/mcp", body, headers | {"Content-Type": "application/json"} | origin)
+            response = connection.getresponse()
+            return response.status, response.read().decode()
+        finally:
+            connection.close()
+
+    for good in ({}, {"Origin": "http://localhost:7000"}, {"Origin": "http://127.0.0.1:80"}):
+        assert call(good)[0] == 200
+    # The text shows that the guard refuses it, not the library behind it.
+    for origin in STRICT_ORIGINS:
+        assert call({"Origin": origin}) == (403, "wrong origin")
 
 
 def test_a_request_is_refused_before_its_body_arrives(wiki_server):
@@ -226,6 +256,30 @@ def test_a_stop_does_not_wait_for_a_call_that_hangs(tmp_path: Path):
         # Well below the 60 seconds of the call, and below the 5 seconds after which a gateway would kill the server.
         process.wait(5)
         connection.close()
+
+
+@pytest.mark.parametrize(
+    ("options", "variables", "code"),
+    [
+        (["--mode", "local"], {}, "invalid_provider_config"),
+        (["--endpoint", "http://127.0.0.1:1"], {}, "invalid_provider_config"),
+        ([], {"LLMWIKI_MODE": "nonsense"}, "invalid_provider_mode"),
+    ],
+)
+def test_wrong_provider_options_are_refused(tmp_path: Path, options: list[str], variables: dict[str, str], code: str):
+    WikiService.init(tmp_path)
+    *start, mcp = wiki_command(tmp_path)
+    # A server that starts anyway ends at once without an error, because its input is empty.
+    done = subprocess.run(
+        [*start, *options, mcp],
+        env=environment() | variables,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert done.returncode != 0
+    assert code in done.stderr
 
 
 def test_a_changed_dotenv_file_replaces_only_its_own_values(tmp_path: Path, monkeypatch):

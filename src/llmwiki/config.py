@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -114,21 +115,46 @@ def _resolve_under(root: Path, value: str) -> Path:
     return candidate.resolve()
 
 
-# What a .env file set, by name. Only these values may change when the file is read again.
-_from_file: dict[str, str] = {}
+# What each .env file set, by path and name. Only these values may change when the file is read again.
+_from_file: dict[Path, dict[str, str]] = {}
+_dotenv_lock = threading.Lock()
 
 
 def load_dotenv(path: Path) -> int:
     """Load KEY=VALUE pairs from a local .env without overriding existing process env.
 
-    Reading it again replaces a value that came from the file, so a long-lived process gets a new credential.
+    Reading it again replaces or removes a value that came from the file, so a long-lived process gets a new credential
+    and loses a withdrawn one. A file that does not exist counts as empty.
 
-    Returns the number of keys that were set or changed. Values are never logged or returned.
+    Returns the number of keys that were set, changed or removed. Values are never logged or returned.
     """
-    if not path.is_file():
-        return 0
-    loaded = 0
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    changed = 0
+    # The file is read inside the lock too. Otherwise an older content could replace a newer one.
+    with _dotenv_lock:
+        values = _read_dotenv(path) if path.is_file() else {}
+        ours = _from_file.setdefault(path, {})
+        for key, value in values.items():
+            present = os.environ.get(key)
+            if present is not None and present != ours.get(key):
+                # It belongs to the process, or the process has changed it since.
+                ours.pop(key, None)
+                continue
+            if present != value:
+                os.environ[key] = value
+                changed += 1
+            ours[key] = value
+        for key in ours.keys() - values.keys():
+            if os.environ.get(key) == ours.pop(key):
+                del os.environ[key]
+                changed += 1
+    return changed
+
+
+def _read_dotenv(path: Path) -> dict[str, str]:
+    """The pairs of the file. The first line wins when it has a key twice."""
+    values: dict[str, str] = {}
+    # Some Windows editors put a mark before the first key.
+    for raw in path.read_text(encoding="utf-8-sig").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -136,13 +162,12 @@ def load_dotenv(path: Path) -> int:
             line = line[len("export ") :].strip()
         key, value = line.split("=", 1)
         key = key.strip()
-        if not key or (key in os.environ and os.environ[key] != _from_file.get(key)):
-            continue
+        if os.name == "nt":
+            # Windows ignores the case of these names.
+            key = key.upper()
         value = value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
             value = value[1:-1]
-        if os.environ.get(key) != value:
-            os.environ[key] = value
-            loaded += 1
-        _from_file[key] = value
-    return loaded
+        if key:
+            values.setdefault(key, value)
+    return values

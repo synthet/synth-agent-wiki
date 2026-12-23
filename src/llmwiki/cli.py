@@ -119,26 +119,25 @@ def main(argv: list[str] | None = None) -> int:
     if extracted_root is not None:
         args.root = extracted_root
     root = discover_root(explicit=args.root)
+    provider = ProviderConfig(
+        mode=args.mode,
+        endpoint=args.endpoint,
+        api_key_env=args.api_key_env,
+        compiler_model=args.compiler_model,
+        retrieval_model=args.retrieval_model,
+    )
     try:
         if args.command == "init":
             payload = WikiService.init(root, force=args.force)
         elif args.command == "mcp":
             from .mcp_server import run_server
 
+            # The server calls no model, but wrong options must not pass without a word.
+            provider.validate()
             run_server(root, allow_writes=args.allow_writes, allow_review=args.allow_review)
             payload = None
         else:
-            service = WikiService(
-                root,
-                ProviderConfig(
-                    mode=args.mode,
-                    endpoint=args.endpoint,
-                    api_key_env=args.api_key_env,
-                    compiler_model=args.compiler_model,
-                    retrieval_model=args.retrieval_model,
-                ),
-            )
-            payload = _dispatch(service, args)
+            payload = _dispatch(WikiService(root, provider), args)
         if payload is not None:
             _emit({"ok": True, "result": payload}, compact=args.json)
         return 0
