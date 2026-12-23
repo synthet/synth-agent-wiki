@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import logging
 import os
 import re
 import sys
@@ -18,6 +19,9 @@ from mcp.server import MCPServer
 from starlette.datastructures import Headers
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
+
+# The one that uvicorn sets up.
+logger = logging.getLogger("uvicorn.error")
 
 LOOPBACK = "127.0.0.1"
 PATH = "/mcp"
@@ -91,6 +95,10 @@ class Guard:
 
 
 if sys.platform == "win32":
+    # Windows gives these errors for a connection that was reset or given up before the accept.
+    RESET = (64, 1236)
+    # At most one line in this time, because a fault can stay, or come and go.
+    LOG_SECONDS = 60
 
     class _Accept(asyncio.Future):
         """The next connection of a listener."""
@@ -109,6 +117,8 @@ if sys.platform == "win32":
         closes the listening socket, so any local process could end the service for everyone.
         """
 
+        quiet_until = 0.0
+
         def accept(self, listener) -> asyncio.Future:
             loop = asyncio.get_running_loop()
             result = _Accept(loop=loop)
@@ -120,10 +130,15 @@ if sys.platform == "win32":
                 failures += 1
                 if listener.fileno() == -1:
                     result.set_exception(error)
-                else:
-                    # Each waiting connection that was reset fails once, so go on at once. The
-                    # pause is for a fault that stays: it must not keep the processor busy.
-                    loop.call_later(0.1 if failures % 1000 == 0 else 0, again)
+                    return
+                # Each waiting connection that was reset fails once, so go on at once. Any other
+                # fault can stay: it must not keep the processor busy, and the log has to show it.
+                reset = isinstance(error, ConnectionError) or error.winerror in RESET
+                wait = 0 if reset and failures % 1000 else 0.1
+                if wait and loop.time() >= self.quiet_until:
+                    self.quiet_until = loop.time() + LOG_SECONDS
+                    logger.warning("accepting a connection failed, trying again: %s", error)
+                loop.call_later(wait, again)
 
             def done(attempt: asyncio.Future) -> None:
                 if result.done() or attempt.cancelled():
