@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import logging
 import os
 import re
 import sys
@@ -18,6 +19,9 @@ from mcp.server import MCPServer
 from starlette.datastructures import Headers
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
+
+# The one that uvicorn sets up.
+logger = logging.getLogger("uvicorn.error")
 
 LOOPBACK = "127.0.0.1"
 PATH = "/mcp"
@@ -91,6 +95,8 @@ class Guard:
 
 
 if sys.platform == "win32":
+    # Windows gives this error for a connection that was reset before the accept.
+    NAME_DELETED = 64
 
     class _Accept(asyncio.Future):
         """The next connection of a listener."""
@@ -120,10 +126,14 @@ if sys.platform == "win32":
                 failures += 1
                 if listener.fileno() == -1:
                     result.set_exception(error)
-                else:
-                    # Each waiting connection that was reset fails once, so go on at once. The
-                    # pause is for a fault that stays: it must not keep the processor busy.
-                    loop.call_later(0.1 if failures % 1000 == 0 else 0, again)
+                    return
+                # Each waiting connection that was reset fails once, so go on at once. Any other
+                # fault can stay: it must not keep the processor busy, and the log has to show it.
+                reset = isinstance(error, ConnectionError) or error.winerror == NAME_DELETED
+                wait = 0 if reset and failures % 1000 else 0.1
+                if wait and failures % 1000 in (0, 1):
+                    logger.warning("cannot accept connections, trying again: %s", error)
+                loop.call_later(wait, again)
 
             def done(attempt: asyncio.Future) -> None:
                 if result.done() or attempt.cancelled():
