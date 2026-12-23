@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import re
 import sqlite3
 import uuid
@@ -44,6 +45,7 @@ from .store import EXPORT_TABLES, Store
 from .tree import persist_nodes
 
 WORD_RE = re.compile(r"\w+", re.UNICODE)
+log = logging.getLogger(__name__)
 
 
 class WikiService:
@@ -857,7 +859,13 @@ class WikiService:
         }
 
     def _semantic_client_for_retrieval(self) -> SemanticRetrievalClient:
-        load_dotenv(self.config.root / ".env")
+        # Only this mode needs a credential, and it can change while the process runs.
+        if self.config.retrieval.semantic == "typesafe":
+            try:
+                load_dotenv(self.config.root / ".env")
+            except (OSError, ValueError) as exc:
+                # For example while an editor is saving it. The reason can quote the file, so only its type is logged.
+                log.warning("The .env file cannot be read (%s). Its last values stay in use.", type(exc).__name__)
         if self._semantic_client is None:
             self._semantic_client = build_semantic_client(self.config.retrieval)
         return self._semantic_client
