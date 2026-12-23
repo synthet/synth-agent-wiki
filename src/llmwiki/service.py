@@ -53,6 +53,8 @@ WORD_RE = re.compile(r"\w+", re.UNICODE)
 log = logging.getLogger(__name__)
 # One server process can answer many clients, so one search must not take its memory or a thread for long.
 MAX_QUERY_WORDS = 64
+# SQLite splits a word like a_b_c again, so the number of words alone does not limit its work.
+MAX_QUERY_CHARS = 2000
 SEARCH_SECONDS = 20.0
 
 
@@ -939,7 +941,10 @@ class WikiService:
                 WikiService._index_nodes(con, revision_id)
             WikiService._set_index_metadata(con, "sqlite-fts5")
             return "sqlite-fts5"
-        except sqlite3.OperationalError:
+        except sqlite3.OperationalError as exc:
+            # Any other failure, such as a full disk, can have undone the whole transaction already.
+            if "no such module" not in str(exc):
+                raise
             WikiService._set_index_metadata(con, "python-lexical")
             return "python-lexical"
 
@@ -987,11 +992,13 @@ class WikiService:
         )
 
     @staticmethod
-    def _sync_claim_index(con: sqlite3.Connection, claim_revision_ids: list[str]) -> None:
+    def _sync_claim_index(con: sqlite3.Connection, claim_revision_ids: list[str], *, new: bool = False) -> None:
         if not claim_revision_ids or WikiService._ensure_index_tables(con) != "sqlite-fts5":
             return
         for revision_id in claim_revision_ids:
-            con.execute("DELETE FROM claim_fts WHERE id=?", (revision_id,))
+            if not new:
+                # It reads the whole index each time.
+                con.execute("DELETE FROM claim_fts WHERE id=?", (revision_id,))
             con.execute(
                 """INSERT INTO claim_fts(id, text, entity_name)
                    SELECT cr.id, cr.text, e.canonical_name FROM claim_revisions cr
@@ -1439,7 +1446,7 @@ class WikiService:
                     imported_claims.append(self._insert_unverified_candidate(con, entity_id, text))
             if paths:
                 self.store.bump_state(con)
-                self._sync_claim_index(con, imported_claims)
+                self._sync_claim_index(con, imported_claims, new=True)
                 self._mark_index_current(con)
         return {
             "source_directory": str(directory),
@@ -1593,6 +1600,13 @@ def _node_dict(row: sqlite3.Row) -> dict[str, Any]:
 
 def _query_words(query: str) -> list[str]:
     """The words of a query, each once."""
+    if len(query) > MAX_QUERY_CHARS:
+        raise error(
+            "query_too_long",
+            f"A query can have at most {MAX_QUERY_CHARS} characters. Search for the main terms.",
+            characters=len(query),
+            limit=MAX_QUERY_CHARS,
+        )
     words = list(dict.fromkeys(WORD_RE.findall(query.casefold())))
     if len(words) > MAX_QUERY_WORDS:
         raise error(

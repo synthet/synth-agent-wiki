@@ -13,7 +13,7 @@ from conftest import ingest_and_request, proposal
 from llmwiki import service as service_module
 from llmwiki.cli import main
 from llmwiki.errors import LLMWikiError
-from llmwiki.service import MAX_QUERY_WORDS, WORD_RE, WikiService
+from llmwiki.service import MAX_QUERY_CHARS, MAX_QUERY_WORDS, WORD_RE, WikiService
 
 
 @pytest.fixture
@@ -217,12 +217,23 @@ def test_a_query_with_too_many_words_is_refused(wiki):
     _, service = wiki
     words = [f"word{number}" for number in range(MAX_QUERY_WORDS)]
     # Repeats do not count.
-    service.search(" ".join(words * 50))
+    service.search(" ".join(words * 4))
     for call in (service.search, service.ask):
         with pytest.raises(LLMWikiError) as refused:
             call(" ".join([*words, "extra"]))
         assert refused.value.code == "query_too_long"
         assert refused.value.details == {"words": MAX_QUERY_WORDS + 1, "limit": MAX_QUERY_WORDS}
+
+
+def test_a_query_with_too_many_characters_is_refused(wiki):
+    _, service = wiki
+    # One word for Python, but a thousand for SQLite.
+    query = "part_" * (MAX_QUERY_CHARS // 5)
+    assert service.search(query)["backend"] == "sqlite-fts5"
+    with pytest.raises(LLMWikiError) as refused:
+        service.search(query + "_")
+    assert refused.value.code == "query_too_long"
+    assert refused.value.details == {"characters": MAX_QUERY_CHARS + 1, "limit": MAX_QUERY_CHARS}
 
 
 @pytest.mark.parametrize("backend", ["sqlite-fts5", "python-lexical"])
@@ -271,6 +282,33 @@ def test_a_new_entity_and_an_import_keep_the_index_current(wiki, tmp_path: Path)
         assert found["backend"] == "sqlite-fts5"
         assert [claim["text"] for claim in found["results"]] == ["Owls hunt at night."]
         assert found["nodes"]
+
+
+@pytest.mark.parametrize(
+    ("message", "imported"),
+    [("database or disk is full", False), ("no such module: fts5", True)],
+)
+def test_an_import_succeeds_without_fts5_but_not_when_its_index_fails(
+    wiki, tmp_path: Path, monkeypatch, message: str, imported: bool
+):
+    root, service = wiki
+    ingest_and_request(root, service)
+    backup = tmp_path / "backup.json"
+    service.export_json(backup)
+    WikiService.init(tmp_path / "restored")
+    restored = WikiService(tmp_path / "restored")
+
+    def failing(*_args) -> None:
+        raise sqlite3.OperationalError(message)
+
+    monkeypatch.setattr(WikiService, "_index_nodes", staticmethod(failing))
+    if imported:
+        restored.import_json(backup)
+        assert restored.search("faces", include_nodes=True)["backend"] == "python-lexical"
+    else:
+        with pytest.raises(sqlite3.OperationalError):
+            restored.import_json(backup)
+    assert restored.stats()["sources"] == int(imported)
 
 
 def test_an_index_that_is_out_of_date_stays_so_until_the_rebuild(wiki):
