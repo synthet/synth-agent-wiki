@@ -2,15 +2,27 @@
 
 from __future__ import annotations
 
+import base64
 import json
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
 from mcp.server import MCPServer
+from mcp.types import Icon
 
 from .errors import LLMWikiError, error
 from .http_mode import http_settings, run_http
 from .service import WikiService
+
+
+def _icon() -> Icon:
+    """The icon of this server, for the server info. It is embedded, so a client needs no download.
+
+    It names no sizes, because some versions of Cursor refused a server that did.
+    """
+    image = base64.b64encode(resources.files("llmwiki").joinpath("icon.png").read_bytes())
+    return Icon(src=f"data:image/png;base64,{image.decode()}", mime_type="image/png")
 
 
 def create_server(
@@ -21,7 +33,7 @@ def create_server(
     max_response_bytes: int = 512_000,
 ) -> MCPServer:
     service = WikiService(Path(root).resolve())
-    mcp = MCPServer("llmwiki")
+    mcp = MCPServer("llmwiki", icons=[_icon()])
 
     def result(callable_, *args: Any, **kwargs: Any) -> dict[str, Any]:
         try:

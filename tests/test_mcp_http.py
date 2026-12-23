@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import http.client
 import json
 import os
@@ -22,6 +23,7 @@ from conftest import unwrap_tool
 from mcp import Client, StdioServerParameters
 from mcp.client.streamable_http import streamable_http_client
 
+import llmwiki
 from llmwiki.config import load_dotenv
 from llmwiki.service import WikiService
 
@@ -217,14 +219,25 @@ def test_a_request_is_refused_before_its_body_arrives(wiki_server):
         assert connection.recv(100).startswith(b"HTTP/1.1 401")
 
 
+def check_icon(client: Client) -> None:
+    [icon] = client.server_info.icons
+    kind, image = icon.src.split(",", 1)
+    assert (kind, icon.mime_type, icon.sizes) == ("data:image/png;base64", "image/png", None)
+    assert base64.b64decode(image) == Path(llmwiki.__file__).with_name("icon.png").read_bytes()
+    # Newer clients get the server info with every answer.
+    assert len(icon.src) < 2000
+
+
 @pytest.mark.asyncio
 async def test_http_has_the_same_tools_as_stdio_and_stays_read_only(wiki_server):
     root, port = wiki_server
     command, *args = wiki_command(root)
     async with Client(StdioServerParameters(command=command, args=args, env=environment())) as client:
+        check_icon(client)
         stdio = [tool.model_dump() for tool in (await client.list_tools()).tools]
     http_client, session = connect(port)
     async with http_client, session as client:
+        check_icon(client)
         assert [tool.model_dump() for tool in (await client.list_tools()).tools] == stdio
         assert unwrap_tool(await client.call_tool("stats", {}))["ok"]
         denied = unwrap_tool(await client.call_tool("render", {}))
