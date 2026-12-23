@@ -155,6 +155,14 @@ def test_the_first_line_of_a_double_key_wins_and_no_other_value_shows(tmp_path: 
     assert seen == ["one", "two"]
 
 
+def test_a_mark_at_the_start_of_the_file_does_not_hide_the_first_key(tmp_path: Path, clean_key):
+    path = tmp_path / ".env"
+    for encoding in ("utf-8", "utf-8-sig"):
+        path.write_text(f"{KEY}=value\n", encoding=encoding)
+        load_dotenv(path)
+        assert os.environ[KEY] == "value"
+
+
 def test_a_dotenv_file_does_not_remove_what_another_one_set(tmp_path: Path, clean_key):
     first, second = tmp_path / "first.env", tmp_path / "second.env"
     first.write_text(f"{KEY}=first\n", encoding="utf-8")

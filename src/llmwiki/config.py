@@ -153,7 +153,8 @@ def load_dotenv(path: Path) -> int:
 def _read_dotenv(path: Path) -> dict[str, str]:
     """The pairs of the file. The first line wins when it has a key twice."""
     values: dict[str, str] = {}
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    # Some Windows editors put a mark before the first key.
+    for raw in path.read_text(encoding="utf-8-sig").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue

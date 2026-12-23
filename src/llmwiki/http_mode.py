@@ -24,7 +24,8 @@ HEALTH = "/healthCheck"
 GRACE_SECONDS = 2
 # A tool that hangs in a thread cannot be cancelled, so the process ends without it.
 STOP_SECONDS = 4.0
-LOCAL_ORIGIN = re.compile(r"http://(127\.0\.0\.1|localhost)(:[0-9]{1,5})?")
+# With a port, because the MCP library refuses an origin without one.
+LOCAL_ORIGIN = re.compile(r"http://(127\.0\.0\.1|localhost):[0-9]{1,5}")
 
 
 @dataclass(frozen=True)

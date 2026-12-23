@@ -24,6 +24,14 @@ from llmwiki.config import load_dotenv
 from llmwiki.service import WikiService
 
 TOKEN = "test-bearer"
+# Local, but refused on purpose. See the HTTP mode in docs/mcp-and-editors.md.
+STRICT_ORIGINS = (
+    "http://localhost",
+    "http://127.0.0.1",
+    "https://localhost:7000",
+    "https://127.0.0.1:7000",
+    "http://[::1]:7000",
+)
 SLOW_SERVER = """
 import time
 from mcp.server import MCPServer
@@ -165,9 +173,7 @@ def test_wrong_host_origin_or_bearer_is_refused(wiki_server, method: str):
     for host in ("evil.example", f"evil.example:{port}", "127.0.0.1", f"127.0.0.1:{port + 1}", ""):
         assert status(bearer | {"Host": host}) == 421
     foreign = ("https://evil.example", "http://localhost.evil.example", f"http://127.0.0.1:{port}@evil.example", "null")
-    # Local, but refused on purpose. See the HTTP mode in docs/mcp-and-editors.md.
-    strict = ("https://localhost:7000", "https://127.0.0.1", "http://[::1]:7000")
-    for origin in foreign + strict:
+    for origin in foreign + STRICT_ORIGINS:
         assert status(bearer | {"Origin": origin}) == 403
     for wrong in ({}, *({"Authorization": value} for value in ("", TOKEN, "Bearer", "Bearer wrong", f"Basic {TOKEN}"))):
         assert status(wrong) == 401
@@ -177,6 +183,28 @@ def test_wrong_host_origin_or_bearer_is_refused(wiki_server, method: str):
     # With everything right, only POST is served.
     allowed = status(bearer | {"Origin": "http://localhost:7000", "Host": f"localhost:{port}"})
     assert allowed == (400 if method == "POST" else 405)
+
+
+def test_a_complete_call_needs_a_local_origin_with_a_port(wiki_server):
+    _, port = wiki_server
+    client = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "page", "version": "1"}}
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": client})
+    headers = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/json, text/event-stream"}
+
+    def call(origin: dict[str, str]) -> tuple[int, str]:
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            connection.request("POST", "/mcp", body, headers | {"Content-Type": "application/json"} | origin)
+            response = connection.getresponse()
+            return response.status, response.read().decode()
+        finally:
+            connection.close()
+
+    for good in ({}, {"Origin": "http://localhost:7000"}, {"Origin": "http://127.0.0.1:80"}):
+        assert call(good)[0] == 200
+    # The text shows that the guard refuses it, not the library behind it.
+    for origin in STRICT_ORIGINS:
+        assert call({"Origin": origin}) == (403, "wrong origin")
 
 
 def test_a_request_is_refused_before_its_body_arrives(wiki_server):
