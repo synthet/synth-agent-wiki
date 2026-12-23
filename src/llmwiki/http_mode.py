@@ -95,8 +95,10 @@ class Guard:
 
 
 if sys.platform == "win32":
-    # Windows gives this error for a connection that was reset before the accept.
-    NAME_DELETED = 64
+    # Windows gives these errors for a connection that was reset or given up before the accept.
+    RESET = (64, 1236)
+    # At most one line in this time, because a fault can stay, or come and go.
+    LOG_SECONDS = 60
 
     class _Accept(asyncio.Future):
         """The next connection of a listener."""
@@ -115,6 +117,8 @@ if sys.platform == "win32":
         closes the listening socket, so any local process could end the service for everyone.
         """
 
+        quiet_until = 0.0
+
         def accept(self, listener) -> asyncio.Future:
             loop = asyncio.get_running_loop()
             result = _Accept(loop=loop)
@@ -129,10 +133,11 @@ if sys.platform == "win32":
                     return
                 # Each waiting connection that was reset fails once, so go on at once. Any other
                 # fault can stay: it must not keep the processor busy, and the log has to show it.
-                reset = isinstance(error, ConnectionError) or error.winerror == NAME_DELETED
+                reset = isinstance(error, ConnectionError) or error.winerror in RESET
                 wait = 0 if reset and failures % 1000 else 0.1
-                if wait and failures % 1000 in (0, 1):
-                    logger.warning("cannot accept connections, trying again: %s", error)
+                if wait and loop.time() >= self.quiet_until:
+                    self.quiet_until = loop.time() + LOG_SECONDS
+                    logger.warning("accepting a connection failed, trying again: %s", error)
                 loop.call_later(wait, again)
 
             def done(attempt: asyncio.Future) -> None:
