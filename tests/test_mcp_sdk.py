@@ -53,6 +53,16 @@ async def test_every_failed_tool_call_has_the_mark_of_mcp(tmp_path: Path):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("name", "arguments"), [("search", {}), ("search", {"query": "x", "limit": "many"}), ("no_such_tool", {})]
+)
+async def test_calls_that_reach_no_tool_have_the_mark_of_mcp(tmp_path: Path, name: str, arguments: dict):
+    WikiService.init(tmp_path)
+    async with Client(create_server(tmp_path)) as client:
+        assert (await client.call_tool(name, arguments)).is_error is True
+
+
+@pytest.mark.asyncio
 async def test_mcp_pagination_root_boundary_response_limit_and_redaction(tmp_path: Path, monkeypatch):
     WikiService.init(tmp_path)
     server = create_server(tmp_path, allow_writes=True, max_response_bytes=200)
