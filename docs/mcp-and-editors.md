@@ -53,6 +53,9 @@ Unix installed-command example:
 For a write-capable server add `--allow-writes`; for a review-only server add `--allow-review`.
 Prefer separate named entries so authority is visible.
 
+Every tool answers with `{ok: true, result}` or `{ok: false, error: {code, message, ...}}`. A failed call also has
+`isError: true` in the MCP result.
+
 ## HTTP mode
 
 By default each client starts its own server over stdio. With `LLMWIKI_MCP_TRANSPORT=http` the same command

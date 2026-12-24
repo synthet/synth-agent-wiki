@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-import base64
 import json
-from importlib import resources
 from pathlib import Path
 from typing import Any
 
 from mcp.server import MCPServer
-from mcp.types import Icon
+from mcp.types import CallToolResult, Icon, TextContent
 
 from .errors import LLMWikiError, error
 from .http_mode import http_settings, run_http
+from .icon import PNG
 from .service import WikiService
 
 
@@ -21,8 +20,7 @@ def _icon() -> Icon:
 
     It names no sizes, because some versions of Cursor refused a server that did.
     """
-    image = base64.b64encode(resources.files("llmwiki").joinpath("icon.png").read_bytes())
-    return Icon(src=f"data:image/png;base64,{image.decode()}", mime_type="image/png")
+    return Icon(src=f"data:image/png;base64,{PNG}", mime_type="image/png")
 
 
 def create_server(
@@ -35,7 +33,7 @@ def create_server(
     service = WikiService(Path(root).resolve())
     mcp = MCPServer("llmwiki", icons=[_icon()])
 
-    def result(callable_, *args: Any, **kwargs: Any) -> dict[str, Any]:
+    def envelope(callable_, *args: Any, **kwargs: Any) -> dict[str, Any]:
         try:
             payload = {"ok": True, "result": callable_(*args, **kwargs)}
         except LLMWikiError as exc:
@@ -61,6 +59,16 @@ def create_server(
                 ).as_dict(),
             }
         return payload
+
+    def result(callable_, *args: Any, **kwargs: Any) -> Any:
+        """The answer of a tool. A failed call also gets the mark of MCP that tells a client so."""
+        payload = envelope(callable_, *args, **kwargs)
+        if payload["ok"]:
+            return payload
+        text = json.dumps(payload, ensure_ascii=False, indent=2)
+        return CallToolResult(
+            content=[TextContent(type="text", text=text)], structured_content=payload, is_error=True
+        )
 
     def require_write() -> None:
         if not allow_writes:
@@ -263,52 +271,52 @@ def create_server(
     @mcp.resource("llmwiki://sources/{source_id}", mime_type="application/json")
     def source_resource(source_id: str) -> dict[str, Any]:
         """Canonical source and revision history."""
-        return result(service.get_source, source_id)
+        return envelope(service.get_source, source_id)
 
     @mcp.resource("llmwiki://revisions/{revision_id}/nodes", mime_type="application/json")
     def tree_resource(revision_id: str) -> dict[str, Any]:
         """Top-level nodes for an immutable source revision."""
-        return result(service.list_nodes, revision_id)
+        return envelope(service.list_nodes, revision_id)
 
     @mcp.resource("llmwiki://revisions/{revision_id}", mime_type="application/json")
     def revision_resource(revision_id: str) -> dict[str, Any]:
         """Immutable source revision with extraction provenance."""
-        return result(service.get_revision, revision_id)
+        return envelope(service.get_revision, revision_id)
 
     @mcp.resource("llmwiki://nodes/{node_id}", mime_type="application/json")
     def node_resource(node_id: str) -> dict[str, Any]:
         """Exact tree node content and evidence locator."""
-        return result(service.read_node, node_id)
+        return envelope(service.read_node, node_id)
 
     @mcp.resource("llmwiki://pages/{ref}", mime_type="application/json")
     def page_resource(ref: str) -> dict[str, Any]:
         """Canonical page/entity projection data."""
-        return result(service.get_page, ref)
+        return envelope(service.get_page, ref)
 
     @mcp.resource("llmwiki://claims/{claim_revision_id}", mime_type="application/json")
     def claim_resource(claim_revision_id: str) -> dict[str, Any]:
         """Immutable claim revision, evidence, and review events."""
-        return result(service.get_claim_revision, claim_revision_id)
+        return envelope(service.get_claim_revision, claim_revision_id)
 
     @mcp.resource("llmwiki://evidence/{evidence_id}", mime_type="application/json")
     def evidence_resource(evidence_id: str) -> dict[str, Any]:
         """One exact evidence locator and immutable source digest."""
-        return result(service.get_evidence, evidence_id)
+        return envelope(service.get_evidence, evidence_id)
 
     @mcp.resource("llmwiki://reviews/pending", mime_type="application/json")
     def pending_reviews_resource() -> dict[str, Any]:
         """Pending candidate and disputed claim revisions."""
-        return result(service.review_list)
+        return envelope(service.review_list)
 
     @mcp.resource("llmwiki://traces/{trace_id}", mime_type="application/json")
     def trace_resource(trace_id: str) -> dict[str, Any]:
         """Safe retrieval trace without hidden chain-of-thought."""
-        return result(service.get_trace, trace_id)
+        return envelope(service.get_trace, trace_id)
 
     @mcp.resource("llmwiki://jobs/{job_id}", mime_type="application/json")
     def job_resource(job_id: str) -> dict[str, Any]:
         """Local job status and safe result."""
-        return result(service.store.get_job, job_id)
+        return envelope(service.store.get_job, job_id)
 
     return mcp
 
