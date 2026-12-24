@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import http.client
 import json
 import os
@@ -220,11 +221,16 @@ def test_a_request_is_refused_before_its_body_arrives(wiki_server):
         assert connection.recv(100).startswith(b"HTTP/1.1 401")
 
 
+# The picture from the Synth icon family.
+ICON = "d1cd610a07d07633062767ec06c9f38d3d18d9722dc65ddcd855c037032397e4"
+
+
 def check_icon(client: Client) -> None:
     [icon] = client.server_info.icons
     kind, image = icon.src.split(",", 1)
     assert (kind, icon.mime_type, icon.sizes) == ("data:image/png;base64", "image/png", None)
-    assert base64.b64decode(image) == Path(llmwiki.__file__).with_name("icon.png").read_bytes()
+    assert hashlib.sha256(base64.b64decode(image)).hexdigest() == ICON
+    assert not list(Path(llmwiki.__file__).parent.glob("*.png")), "a package can miss it"
     # Newer clients get the server info with every answer.
     assert len(icon.src) < 2000
 

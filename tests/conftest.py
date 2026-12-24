@@ -54,6 +54,9 @@ def proposal(
 
 def unwrap_tool(result: Any) -> dict[str, Any]:
     value = result.structured_content
+    # In every test: a client can rely on the mark, and the text says the same.
+    assert result.is_error is not value["ok"]
+    assert json.loads(result.content[0].text) == value
     if isinstance(value, dict) and set(value) == {"result"}:
         value = value["result"]
     if isinstance(value, str):

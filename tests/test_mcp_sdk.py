@@ -35,6 +35,24 @@ async def test_mcp_typed_tools_templates_and_independent_gates(tmp_path: Path):
 
 
 @pytest.mark.asyncio
+async def test_every_failed_tool_call_has_the_mark_of_mcp(tmp_path: Path):
+    WikiService.init(tmp_path)
+    values = {"string": "missing", "object": {}, "integer": 9999}
+    failed = set()
+    async with Client(create_server(tmp_path)) as client:
+        tools = (await client.list_tools()).tools
+        for tool in tools:
+            properties = tool.input_schema["properties"]
+            required = tool.input_schema.get("required", [])
+            arguments = {name: values[properties[name]["type"]] for name in required}
+            if "limit" in properties:
+                arguments["limit"] = values["integer"]
+            if not unwrap_tool(await client.call_tool(tool.name, arguments))["ok"]:
+                failed.add(tool.name)
+    assert {tool.name for tool in tools} - failed == {"jobs", "stats", "validate"}
+
+
+@pytest.mark.asyncio
 async def test_mcp_pagination_root_boundary_response_limit_and_redaction(tmp_path: Path, monkeypatch):
     WikiService.init(tmp_path)
     server = create_server(tmp_path, allow_writes=True, max_response_bytes=200)
