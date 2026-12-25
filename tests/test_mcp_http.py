@@ -225,7 +225,8 @@ def test_a_request_is_refused_before_its_body_arrives(wiki_server):
 ICON = "d1cd610a07d07633062767ec06c9f38d3d18d9722dc65ddcd855c037032397e4"
 
 
-def check_icon(client: Client) -> None:
+def check_server_info(client: Client) -> None:
+    assert client.server_info.version == llmwiki.__version__
     [icon] = client.server_info.icons
     kind, image = icon.src.split(",", 1)
     assert (kind, icon.mime_type, icon.sizes) == ("data:image/png;base64", "image/png", None)
@@ -240,11 +241,11 @@ async def test_http_has_the_same_tools_as_stdio_and_stays_read_only(wiki_server)
     root, port = wiki_server
     command, *args = wiki_command(root)
     async with Client(StdioServerParameters(command=command, args=args, env=environment())) as client:
-        check_icon(client)
+        check_server_info(client)
         stdio = [tool.model_dump() for tool in (await client.list_tools()).tools]
     http_client, session = connect(port)
     async with http_client, session as client:
-        check_icon(client)
+        check_server_info(client)
         assert [tool.model_dump() for tool in (await client.list_tools()).tools] == stdio
         assert unwrap_tool(await client.call_tool("stats", {}))["ok"]
         denied = unwrap_tool(await client.call_tool("render", {}))
