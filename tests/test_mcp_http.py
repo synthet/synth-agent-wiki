@@ -222,7 +222,7 @@ def test_a_request_is_refused_before_its_body_arrives(wiki_server):
 
 
 # The picture from the Synth icon family.
-ICON = "d1cd610a07d07633062767ec06c9f38d3d18d9722dc65ddcd855c037032397e4"
+ICON = "deb358bb2ca6b401ebdc51fb7944a5ca74a0368362b42d45ebe1f285c1fdabae"
 
 
 def check_icon(client: Client) -> None:
