@@ -1,6 +1,8 @@
-# Synth Agent Wiki (`llmwiki`)
+<img src="assets/icon-256.png" width="96" height="96" alt="Synth Agent Wiki icon">
 
-LLM Wiki is a local-first, evidence-bound knowledge compiler for Python 3.11+. It stores immutable
+# Synth Agent Wiki
+
+Synth Agent Wiki (`llmwiki`) is a local-first, evidence-bound knowledge compiler for Python 3.11+. It stores immutable
 source revisions and reviewed claims in SQLite, projects canonical knowledge to deterministic
 Markdown, and exposes the same application services through a CLI and a maintained-SDK MCP server.
 
@@ -143,7 +145,7 @@ uv run python scripts/okf_lint.py --profile project --exclude-prefix archive/ do
 ```
 
 Live remote/local-provider tests are intentionally opt-in and are not part of the offline default
-suite. The repository is based on `synthet-code-framework`; that framework is not a runtime
+suite. The repository is based on [Synth Agent Framework](https://github.com/synthet/synth-agent-framework); that framework is not a runtime
 dependency or required sibling checkout.
 
 ## License
