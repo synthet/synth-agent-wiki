@@ -10,7 +10,7 @@ max_depth = 1
 [mcp_servers.openaiDeveloperDocs]
 url = "https://developers.openai.com/mcp"
 
-[mcp_servers.llmwiki-ro-core]
+[mcp_servers.llmwiki-dev]
 command = "uv"
 args = ["run", "--project", ".", "python", "scripts/run_llmwiki_mcp.py"]
 cwd = "."

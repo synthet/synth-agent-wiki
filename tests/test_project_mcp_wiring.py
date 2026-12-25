@@ -1,4 +1,4 @@
-"""Committed editor configs must wire llmwiki-ro-core to the checkout launcher."""
+"""Committed editor configs must wire the wiki server to the checkout launcher."""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ def _load_mcp_json(rel: str) -> dict:
 
 
 def test_mcp_json_servers_include_llmwiki_launcher():
-    for rel in (".mcp.json", ".cursor/mcp.example.json"):
+    for rel, name in ((".mcp.json", "llmwiki-dev"), (".cursor/mcp.example.json", "llmwiki-ro-core")):
         servers = _load_mcp_json(rel)["mcpServers"]
-        server = servers["llmwiki-ro-core"]
+        server = servers[name]
         assert server["command"] == "uv"
         args = server["args"]
         assert "run_llmwiki_mcp.py" in " ".join(args)
@@ -25,7 +25,7 @@ def test_mcp_json_servers_include_llmwiki_launcher():
 
 def test_codex_config_declares_llmwiki_mcp():
     text = (REPO / ".codex/config.toml").read_text(encoding="utf-8")
-    assert "[mcp_servers.llmwiki-ro-core]" in text
+    assert "[mcp_servers.llmwiki-dev]" in text
     assert "run_llmwiki_mcp.py" in text
     assert '"--project"' in text or "'--project'" in text or "--project" in text
 

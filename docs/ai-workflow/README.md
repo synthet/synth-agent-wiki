@@ -22,7 +22,7 @@ okf_version: 0.1
 | Codex skills | `.agents/skills/*/SKILL.md` | **Generated** from `.claude/skills/` — do not edit by hand |
 | Codex subagents | `.codex/agents/*.toml` | **Generated** from `.claude/agents/` — do not edit by hand |
 | Codex config | `.codex/config.toml` | Project-scoped defaults and portable MCP endpoints |
-| MCP template | `.cursor/mcp.example.json`, `.mcp.json`, `.codex/config.toml` | Default **`llmwiki-ro-core`** read/search wiki; copy Cursor template to gitignored `.cursor/mcp.json` |
+| MCP template | `.cursor/mcp.example.json`, `.mcp.json`, `.codex/config.toml` | Default read/search wiki: **`llmwiki-dev`**, in the Cursor template **`llmwiki-ro-core`**; copy Cursor template to gitignored `.cursor/mcp.json` |
 | Gemini wiki CLI | `.gemini/commands/wiki/*.toml`, `GEMINI.md` | Thin `llmwiki` adapters (manual, not synced) |
 | Agent governance | `.agent/` | Safety, inventory, subagent role matrix, workflow playbooks |
 | Project memory | `.agent-memory/` | log → dream → promote (see `CURSOR_USAGE.md`) |
@@ -59,7 +59,7 @@ Validate after changes: `python scripts/validate_cli_skills.py`.
 
 ## Default MCP: LLM Wiki (`llmwiki-ro-core`)
 
-Read/search tools for the product wiki ship in [`.mcp.json`](../../.mcp.json), [`.cursor/mcp.example.json`](../../.cursor/mcp.example.json), and [`.codex/config.toml`](../../.codex/config.toml). Setup: [`mcp-and-editors.md`](../mcp-and-editors.md). Workflow: **`wiki-operations`** skill and `/wiki-*` commands.
+Read/search tools for the product wiki ship in [`.mcp.json`](../../.mcp.json), [`.cursor/mcp.example.json`](../../.cursor/mcp.example.json), and [`.codex/config.toml`](../../.codex/config.toml). The first and the last name the server `llmwiki-dev`. Setup: [`mcp-and-editors.md`](../mcp-and-editors.md). Workflow: **`wiki-operations`** skill and `/wiki-*` commands.
 
 ## Optional MCP (fff)
 

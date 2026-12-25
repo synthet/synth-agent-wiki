@@ -18,9 +18,9 @@ box. Ingestion, compile, render, and review need a separate server entry with `-
 
 | Editor | Config file | Notes |
 |--------|-------------|--------|
-| **Claude Code** | [`.mcp.json`](../../../../.mcp.json) | Enable `llmwiki-ro-core` in local settings; cwd is the repo root. |
+| **Claude Code** | [`.mcp.json`](../../../../.mcp.json) | Enable `llmwiki-dev` in local settings; cwd is the repo root. |
 | **Cursor** | [`.cursor/mcp.example.json`](../../../../.cursor/mcp.example.json) → gitignored `.cursor/mcp.json` | Uses `${workspaceFolder}`; reload MCP after copy. |
-| **Codex** | [`.codex/config.toml`](../../../../.codex/config.toml) | Loaded after the repo is trusted; uses `scripts/run_llmwiki_mcp.py`. |
+| **Codex** | [`.codex/config.toml`](../../../../.codex/config.toml) | Entry `llmwiki-dev`; loaded after the repo is trusted; uses `scripts/run_llmwiki_mcp.py`. |
 | **Gemini CLI** | User MCP settings + [`.gemini/commands/wiki/`](../../../../.gemini/commands/wiki/) | Thin CLI adapters; same `llmwiki` binary. Register stdio MCP in Gemini settings if supported. |
 
 Checkout launcher (all editors): `uv run --project <repo> python scripts/run_llmwiki_mcp.py`
