@@ -24,7 +24,7 @@ state changes. Do not store credentials in project MCP files.
 
 | Editor | Config | Agent skill / commands |
 |--------|--------|-------------------------|
-| Claude Code | `.mcp.json` + enable `llmwiki-dev` locally | `wiki-operations` skill; `/wiki-*` commands |
+| Claude Code | `.mcp.json` + enable `llmwiki-ro-dev` locally | `wiki-operations` skill; `/wiki-*` commands |
 | Cursor | `.cursor/mcp.example.json` → `.cursor/mcp.json` | Generated mirror of Claude skills/commands |
 | Codex | `.codex/config.toml` after trust | `.agents/skills/wiki-operations/` |
 | Gemini CLI | User MCP + `.gemini/commands/wiki/*.toml` | `GEMINI.md`; same `llmwiki` CLI |
@@ -38,8 +38,8 @@ the project root; Claude Code does **not** expand `${workspaceFolder}`. Cursor d
 `.cursor/mcp.example.json` keeps it. In any other client that does not expand it, substitute an
 absolute checkout path.
 
-`.mcp.json` and `.codex/config.toml` name the server `llmwiki-dev`. The usual user-level entry is `llmwiki-ro-core`. With one
-name for both, Codex rejects a `url` and a `command` together, and Claude Code uses the project entry.
+These project files name the server `llmwiki-ro-dev`. The usual user-level entry is `llmwiki-ro-core`. With one name for both,
+Codex rejects a `url` and a `command` together, and Claude Code uses the project entry.
 
 Windows installed-command example:
 

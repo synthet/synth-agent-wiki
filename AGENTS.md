@@ -69,8 +69,8 @@ Read [`docs/housekeeping.md`](docs/housekeeping.md) first: it moves files and ha
 ### Default: `llmwiki-ro-core` (evidence wiki read/search)
 
 The product LLM Wiki MCP server is **on by default** across all agent harnesses (read/search only).
-`.mcp.json` and `.codex/config.toml` name this checkout's own copy `llmwiki-dev`, so that it does not clash with a
-user-level `llmwiki-ro-core`.
+The project files name this checkout's own copy `llmwiki-ro-dev`, so that it does not clash with a user-level
+`llmwiki-ro-core`.
 Full setup matrix: [`docs/mcp-and-editors.md`](docs/mcp-and-editors.md). Agent workflow skill:
 [`wiki-operations`](.claude/skills/wiki-operations/SKILL.md) (OKF `docs/` vs `.llmwiki/` in
 [`references/mcp-and-okf.md`](.claude/skills/wiki-operations/references/mcp-and-okf.md)).
@@ -93,7 +93,7 @@ Optional search servers (fff, Graphify): [setup guide](docs/optional-search-mcp.
 <!-- Auto-generated; do not edit by hand. Regenerate when your MCP tools change. -->
 | Server (example key) | Tools (when connected) | Notes |
 |----------------------|------------------------|-------|
-| `llmwiki-ro-core` | `search`, `ask`, `list_sources`, `get_source`, `get_claim`, tree read tools, `validate`, `stats`, … | **Default** in `.cursor/mcp.example.json`; named `llmwiki-dev` in `.mcp.json` and `.codex/config.toml`; writes need `--allow-writes` / `--allow-review` |
+| `llmwiki-ro-core` | `search`, `ask`, `list_sources`, `get_source`, `get_claim`, tree read tools, `validate`, `stats`, … | **Default**; named `llmwiki-ro-dev` in `.mcp.json`, `.cursor/mcp.example.json`, `.codex/config.toml`; writes need `--allow-writes` / `--allow-review` |
 | `fff-mcp` / `llmwiki-fff` | `ffgrep`, `fffind`, `fff-multi-grep` | Opt-in; see `.cursor/mcp.example.json` |
 | `graphify-mcp` / `llmwiki-graphify` | `query_graph`, `get_node`, `get_neighbors`, `shortest_path`, … | Opt-in; needs `graphify-out/graph.json`; see `_examples.proj-ro-graphify` |
 <!-- END MCP TOOL INVENTORY -->

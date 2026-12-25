@@ -18,7 +18,7 @@ generated from the canonical `.claude/` assets by `scripts/sync_assistant_trees.
    ```
 
 The checked-in config enables the official OpenAI developer-docs MCP endpoint, the project
-**`llmwiki-dev`** read/search wiki server (`scripts/run_llmwiki_mcp.py`), and conservative
+**`llmwiki-ro-dev`** read/search wiki server (`scripts/run_llmwiki_mcp.py`), and conservative
 subagent concurrency. It intentionally does not pin a model, approval policy, or sandbox mode;
 those remain user/workspace choices.
 

@@ -1,7 +1,7 @@
 {
   "_comment": "Template for .cursor/mcp.json (gitignored). Copy this file to .cursor/mcp.json and fill in servers. Secrets via env only. User-level ~/.cursor/mcp.json should hold cross-repo tools; project keys live here. Naming convention: <scope>-<ro|rw>-<purpose> (ro/read = read-only, rw/write = write-capable). Examples below are opt-in — copy from _examples into mcpServers to enable.",
   "mcpServers": {
-    "llmwiki-ro-core": {
+    "llmwiki-ro-dev": {
       "_comment": "Local read/search LLM Wiki server; copy this template to the ignored mcp.json.",
       "side_effects": "read-only",
       "command": "uv",

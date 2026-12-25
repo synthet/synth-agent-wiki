@@ -24,9 +24,9 @@ python scripts/validate_cli_skills.py      # CLI skill structure (when CLI skill
 
 ## LLM Wiki MCP (default)
 
-- **Server key:** `llmwiki-dev` in `.mcp.json` and `.codex/config.toml`, `llmwiki-ro-core` in `.cursor/mcp.example.json` (read/search).
+- **Server key:** `llmwiki-ro-dev` (read/search). Committed in `.mcp.json`, `.cursor/mcp.example.json`, `.codex/config.toml`.
 - **Cursor:** copy `.cursor/mcp.example.json` → `.cursor/mcp.json` and reload MCP.
-- **Claude Code:** enable `llmwiki-dev` from `.mcp.json` in local settings.
+- **Claude Code:** enable `llmwiki-ro-dev` from `.mcp.json` in local settings.
 - **Codex:** trust the repo so `.codex/config.toml` loads.
 - **Skill:** `wiki-operations` — OKF `docs/` vs `.llmwiki/`; see [`docs/mcp-and-editors.md`](../docs/mcp-and-editors.md).
 - **Smoke:** `uv run python -m pytest -q tests/test_mcp_sdk.py`
