@@ -1,7 +1,7 @@
 {
   "_comment": "Project MCP servers for Claude Code. Define local stdio and approved remote HTTP servers here; secrets via env, never inline. Copy .cursor/mcp.example.json -> .cursor/mcp.json (gitignored) for Cursor. Naming convention: <scope>-<ro|rw>-<purpose> (ro/read = read-only, rw/write = write-capable). Prefer a compact search+dispatch surface over many raw tools.",
   "mcpServers": {
-    "llmwiki-ro-core": {
+    "llmwiki-ro-dev": {
       "_comment": "Local read/search LLM Wiki server. Add capability flags only in a separate reviewed local config.",
       "side_effects": "read-only",
       "command": "uv",
