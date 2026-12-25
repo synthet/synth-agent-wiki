@@ -9,6 +9,7 @@ from typing import Any
 from mcp.server import MCPServer
 from mcp.types import CallToolResult, Icon, TextContent
 
+from . import __version__
 from .errors import LLMWikiError, error
 from .http_mode import http_settings, run_http
 from .icon import PNG
@@ -31,7 +32,7 @@ def create_server(
     max_response_bytes: int = 512_000,
 ) -> MCPServer:
     service = WikiService(Path(root).resolve())
-    mcp = MCPServer("llmwiki", icons=[_icon()])
+    mcp = MCPServer("llmwiki", version=__version__, icons=[_icon()])
 
     def envelope(callable_, *args: Any, **kwargs: Any) -> dict[str, Any]:
         try:
