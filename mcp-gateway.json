@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "key": "synth-agent-wiki",
+  "mode": "shared",
+  "start": [
+    "{folder}/.venv/Scripts/llmwiki.exe",
+    "--root",
+    "{folder}",
+    "mcp"
+  ],
+  "versionArgs": [
+    "--version"
+  ],
+  "envPrefix": "LLMWIKI_MCP",
+  "path": "/mcp",
+  "envPass": [
+    "PYTHONUTF8",
+    "PYTHONIOENCODING"
+  ]
+}

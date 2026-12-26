@@ -83,6 +83,10 @@ serves any number of clients on this machine with one process. It is meant for a
 - There are no sessions and no event stream. The tools and the `--allow-*` flags are the same as over stdio.
 - After a stop signal, open requests get 2 seconds, and the process ends after 4 seconds at the latest.
 
+`mcp-gateway.json` in the root of the repository tells such a gateway how to start this server. It expects the package in
+`.venv` and uses the checkout as the wiki root. For an install elsewhere or another root, give the gateway your own start
+command.
+
 `llmwiki --version` prints the installed version.
 
 ## Gemini compatibility
