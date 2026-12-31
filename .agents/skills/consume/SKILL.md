@@ -60,6 +60,7 @@ uv run python scripts/wiki_ingest_pipeline.py --dir "<downloads-dir>" --run --au
 2. **Execute dry-run**: Scan ingestable files and verify count/extensions.
 3. **Run pipeline**: Ingest files, compile candidate claims with exact locators, validate store (`llmwiki validate`), and render projections (`llmwiki render --include-unreviewed`).
 4. **Verify & Clean**: Confirm SHA-256 byte digests match in `.llmwiki/objects/`, then remove processed source files from Downloads.
-5. **Log**: Record batch activity in `docs/log.md` and `wiki/docs/log.md`.
+5. **Back up after cleanup**: once originals are deleted, `.llmwiki/wiki.db` and `.llmwiki/objects/` are their only copy. Run `python .claude/skills/wiki-db-backup/scripts/harness.py --include-objects --json` (the `wiki-db-backup` skill). It needs `LLMWIKI_DB_BACKUP_ROOT` or `--dest`; run it with `--dry-run` first to see the target. Check that `wiki_db_sha256` in the result matches the live `wiki.db`. Don't hand-copy the store.
+6. **Log**: Record batch activity in `docs/log.md` and `wiki/docs/log.md`. In `docs/log.md`, name only the timestamped backup folder; the full backup path belongs in the private log.
 
 Details and reference: [references/workflow.md](references/workflow.md).
