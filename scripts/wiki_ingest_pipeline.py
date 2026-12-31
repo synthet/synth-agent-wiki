@@ -95,6 +95,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {d}")
         print(f"extensions: {payload['extensions']}")
         print(f"files: {payload['file_count']} ({payload['ingestable_count']} ingestable)")
+        print(f"protected sensitive files (skipped): {len(payload['protected'])}")
+        for p in payload["protected"]:
+            print(f"  [PROTECTED] {p}")
 
         if not args.run:
             print("mode: dry-run (pass --run to ingest)")

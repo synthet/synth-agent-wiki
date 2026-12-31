@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,6 +14,31 @@ from .errors import LLMWikiError
 from .service import WikiService
 
 DEFAULT_EXTENSIONS: tuple[str, ...] = (".md", ".markdown", ".txt", ".pdf")
+PROTECTED_REASON = "protected_sensitive"
+
+# Never ingest or touch sensitive personal documents
+SENSITIVE_PATTERNS = [
+    re.compile(r"estmt", re.IGNORECASE),
+    re.compile(r"statement", re.IGNORECASE),
+    re.compile(r"itin", re.IGNORECASE),
+    re.compile(r"vtr_\d+", re.IGNORECASE),
+    re.compile(r"tax", re.IGNORECASE),
+    re.compile(r"irs", re.IGNORECASE),
+    re.compile(r"invoice", re.IGNORECASE),
+    re.compile(r"w2", re.IGNORECASE),
+    re.compile(r"1099", re.IGNORECASE),
+    re.compile(r"passport", re.IGNORECASE),
+    re.compile(r"additional_information_letter", re.IGNORECASE),
+]
+
+CYRILLIC_PATTERN = re.compile(r"[\u0400-\u04ff]")
+
+
+def is_sensitive(filename: str) -> bool:
+    """Return True if filename looks like a sensitive financial, legal, or personal document."""
+    if CYRILLIC_PATTERN.search(filename):
+        return True
+    return any(p.search(filename) for p in SENSITIVE_PATTERNS)
 
 
 def is_downloads_dir_name(name: str) -> bool:
@@ -128,6 +154,9 @@ def plan_file_ingest(
             ensure_within(resolved, config.allowed_roots)
         except LLMWikiError as exc:
             items.append(IngestPlanItem(resolved, False, exc.message))
+            continue
+        if is_sensitive(resolved.name):
+            items.append(IngestPlanItem(resolved, False, PROTECTED_REASON))
             continue
         if resolved.suffix.lower() not in exts:
             items.append(IngestPlanItem(resolved, False, "unsupported_extension"))
@@ -347,6 +376,7 @@ def consume_download_pipeline(
         "directories": [str(p) for p in unique_dirs],
         "file_count": len(plan),
         "ingestable_count": sum(1 for p in plan if p.ingestable),
+        "protected": [str(p.path) for p in plan if p.reason == PROTECTED_REASON],
         "run": run,
         "rights": rights,
         "recursive": recursive,
