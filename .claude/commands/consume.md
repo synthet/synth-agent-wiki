@@ -26,7 +26,7 @@ Load the **`consume`** skill and follow its playbook. Pair with `/wiki-maintain`
 ## Steps
 
 1. Confirm the target path is listed in `.llmwiki/config.yaml` `allowed_roots`.
-2. **Dry-run first:** `uv run python scripts/wiki_ingest_pipeline.py --dir "<path>"` — report file count and plan.
+2. **Dry-run first:** `uv run python scripts/wiki_ingest_pipeline.py --dir "<path>"` — report file count and plan, and name the files listed as `[PROTECTED]`: they are never ingested or deleted.
 3. On user approval, run ingest (and optional `--auto-compile`, `--render`, `--cleanup` per skill).
 4. Run `uv run llmwiki validate --json`; stop on `ok: false`.
 5. After `--cleanup`, back up the store with the `wiki-db-backup` skill: `python .claude/skills/wiki-db-backup/scripts/harness.py --include-objects --json`. The store is now the only copy of the deleted originals.

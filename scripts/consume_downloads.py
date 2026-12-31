@@ -29,25 +29,10 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from llmwiki.config import discover_root, ensure_within  # noqa: E402
-from llmwiki.download_ingest import auto_compile_revisions  # noqa: E402
+from llmwiki.download_ingest import auto_compile_revisions, is_sensitive  # noqa: E402
 from llmwiki.service import WikiService  # noqa: E402
 
 SUPPORTED_EXTENSIONS = {".md", ".markdown", ".txt", ".pdf"}
-
-# Never ingest or touch sensitive personal documents
-SENSITIVE_PATTERNS = [
-    re.compile(r"estmt", re.IGNORECASE),
-    re.compile(r"statement", re.IGNORECASE),
-    re.compile(r"itin", re.IGNORECASE),
-    re.compile(r"vtr_\d+", re.IGNORECASE),
-    re.compile(r"tax", re.IGNORECASE),
-    re.compile(r"irs", re.IGNORECASE),
-    re.compile(r"invoice", re.IGNORECASE),
-    re.compile(r"w2", re.IGNORECASE),
-    re.compile(r"1099", re.IGNORECASE),
-    re.compile(r"passport", re.IGNORECASE),
-    re.compile(r"additional_information_letter", re.IGNORECASE),
-]
 
 REVERSE_ENGINEERING_PATTERNS = [
     re.compile(r"reverse", re.IGNORECASE),
@@ -59,16 +44,6 @@ REVERSE_ENGINEERING_PATTERNS = [
     re.compile(r"burstpick", re.IGNORECASE),
     re.compile(r"electron.*reverse", re.IGNORECASE),
 ]
-
-
-CYRILLIC_PATTERN = re.compile(r"[\u0400-\u04ff]")
-
-
-def is_sensitive(filename: str) -> bool:
-    """Return True if filename looks like a sensitive financial, legal, or personal document."""
-    if CYRILLIC_PATTERN.search(filename):
-        return True
-    return any(p.search(filename) for p in SENSITIVE_PATTERNS)
 
 
 def is_reverse_engineering(filename: str) -> bool:

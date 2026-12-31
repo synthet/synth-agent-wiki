@@ -8,6 +8,10 @@ import json
 import sys
 from pathlib import Path
 
+# Ensure UTF-8 output encoding across platforms
+if sys.platform == "win32":
+    sys.stdout.reconfigure(encoding="utf-8")
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -63,6 +67,9 @@ def main(argv: list[str] | None = None) -> int:
         for d in payload["directories"]:
             print(f"  - {d}")
         print(f"files: {payload['file_count']} ({payload['ingestable_count']} ingestable)")
+        print(f"protected sensitive files (skipped): {len(payload['protected'])}")
+        for p in payload["protected"]:
+            print(f"  [PROTECTED] {p}")
         if not args.run:
             print("dry-run (pass --run to ingest)")
             for row in payload.get("plan", []):

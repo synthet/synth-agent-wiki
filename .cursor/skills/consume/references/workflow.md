@@ -37,6 +37,7 @@ The pipeline discovers download directories when:
 
 ## Safety guarantees
 
+- **Sensitive files stay put**: Files whose name looks like a financial, tax, ID, or legal document are never ingested or deleted. The dry-run plan marks them `protected_sensitive`, and every run lists them as `[PROTECTED]`. Only the file name is checked.
 - **Zero data loss on failure**: Unparseable or uningested files are skipped and never deleted.
 - **Content-addressed verification**: Files are only unlinked from disk if their exact SHA-256 byte digest is present in `.llmwiki/objects/` and recorded in `source_revisions`.
 - **Review separation**: All claims generated during batch ingest enter with `candidate` status until explicitly approved by a human reviewer.
