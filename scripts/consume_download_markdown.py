@@ -8,6 +8,10 @@ import json
 import sys
 from pathlib import Path
 
+# Ensure UTF-8 output encoding across platforms
+if sys.platform == "win32":
+    sys.stdout.reconfigure(encoding="utf-8")
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))

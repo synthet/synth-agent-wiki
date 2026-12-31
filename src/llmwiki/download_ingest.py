@@ -113,7 +113,11 @@ def collect_download_files(
                 if p.is_file() and p.suffix.lower() in exts:
                     paths.append(p)
 
-    unique = {p.resolve(): p.resolve() for p in paths if p.is_file()}
+    # Keep the name found in the folder, not the target's: a link with a sensitive name protects its target.
+    unique: dict[Path, Path] = {}
+    for p in paths:
+        if p.is_file() and (p.resolve() not in unique or is_sensitive(p.name)):
+            unique[p.resolve()] = p
     ordered = sorted(unique.values(), key=lambda p: p.stat().st_mtime, reverse=True)
     return ordered[:max_files]
 
@@ -155,8 +159,8 @@ def plan_file_ingest(
         except LLMWikiError as exc:
             items.append(IngestPlanItem(resolved, False, exc.message))
             continue
-        if is_sensitive(resolved.name):
-            items.append(IngestPlanItem(resolved, False, PROTECTED_REASON))
+        if is_sensitive(path.name) or is_sensitive(resolved.name):
+            items.append(IngestPlanItem(path, False, PROTECTED_REASON))
             continue
         if resolved.suffix.lower() not in exts:
             items.append(IngestPlanItem(resolved, False, "unsupported_extension"))

@@ -131,6 +131,26 @@ def test_run_with_cleanup_leaves_sensitive_files_alone(tmp_path: Path, mixed_dow
     assert sorted(Path(p).name for p in result["protected"]) == PROTECTED
 
 
+@pytest.mark.parametrize("target_in_folder", [False, True])
+def test_link_with_a_sensitive_name_protects_its_target(tmp_path: Path, target_in_folder: bool):
+    WikiService.init(tmp_path)
+    downloads = tmp_path / "Downloads"
+    downloads.mkdir()
+    target = (downloads if target_in_folder else tmp_path) / "plain.md"
+    target.write_text("# Example\n\nInvented text behind a link.\n", encoding="utf-8")
+    link = downloads / "example-tax-return.md"
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("symlinks unavailable")
+
+    result = consume_download_pipeline(tmp_path, directories=[downloads], run=True, cleanup=True)
+
+    assert target.exists() and link.is_symlink()
+    assert WikiService(tmp_path).stats()["sources"] == 0
+    assert [Path(p).name for p in result["protected"]] == ["example-tax-return.md"]
+
+
 def test_dry_run_lists_sensitive_files_as_protected(tmp_path: Path, mixed_downloads: Path):
     result = consume_download_pipeline(tmp_path, directories=[mixed_downloads])
 
