@@ -29,12 +29,14 @@ Load the **`consume`** skill and follow its playbook. Pair with `/wiki-maintain`
 2. **Dry-run first:** `uv run python scripts/wiki_ingest_pipeline.py --dir "<path>"` — report file count and plan.
 3. On user approval, run ingest (and optional `--auto-compile`, `--render`, `--cleanup` per skill).
 4. Run `uv run llmwiki validate --json`; stop on `ok: false`.
-5. Append batch activity to `docs/log.md` (and `wiki/docs/log.md` when applicable).
+5. After `--cleanup`, back up the store with the `wiki-db-backup` skill: `python .claude/skills/wiki-db-backup/scripts/harness.py --include-objects --json`. The store is now the only copy of the deleted originals.
+6. Append batch activity to `docs/log.md` (and `wiki/docs/log.md` when applicable). Name only the timestamped backup folder in `docs/log.md`, not its full path.
 
 ## Done when
 
 - Dry-run plan was shown before any `--run`, unless the user explicitly skipped it.
 - Ingested bytes verify against stored SHA-256; cleanup removed only verified objects.
+- A cleanup run ends with a fresh `wiki-db-backup --include-objects` snapshot recorded in the log.
 - Compiled claims remain `candidate` until explicit human review (`/wiki-review`).
 
 ## Out of scope

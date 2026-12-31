@@ -1,27 +1,32 @@
 #!/usr/bin/env python3
-"""Ingest the Image Scoring OKF bundle into the local LLM Wiki store."""
+"""Ingest an ecosystem OKF bundle (default: Image Scoring) into the local LLM Wiki store."""
 
 from __future__ import annotations
 
+import argparse
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = ROOT / "docs" / "ecosystems" / "image-scoring"
+ECOSYSTEMS = ROOT / "docs" / "ecosystems"
 
 
-def main() -> int:
-    if not BUNDLE.is_dir():
-        print(f"ERROR: bundle missing: {BUNDLE}", file=sys.stderr)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bundle", default="image-scoring", help="Folder name under docs/ecosystems/")
+    args = parser.parse_args(argv)
+    bundle = ECOSYSTEMS / args.bundle
+    if not bundle.is_dir():
+        print(f"ERROR: bundle missing: {bundle}", file=sys.stderr)
         return 1
 
-    md_files = sorted(BUNDLE.glob("*.md"))
-    parent_index = ROOT / "docs" / "ecosystems" / "INDEX.md"
+    md_files = sorted(bundle.rglob("*.md"))
+    parent_index = ECOSYSTEMS / "INDEX.md"
     if parent_index.is_file():
         md_files = [parent_index] + md_files
     if not md_files:
-        print(f"ERROR: no markdown in {BUNDLE}", file=sys.stderr)
+        print(f"ERROR: no markdown in {bundle}", file=sys.stderr)
         return 1
 
     failed = 0
